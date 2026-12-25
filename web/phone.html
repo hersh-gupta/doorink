@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Doorink</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0 auto;max-width:460px;padding:24px 20px 110px;background:#fff;color:#000;font:17px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1{margin:0 0 18px;font-size:30px;line-height:1.2;font-weight:800}
+h2{margin:0 0 4px;font-size:20px;font-weight:800}
+section{padding:0 0 20px;margin:0 0 20px;border-bottom:1.5px solid #000}
+p{margin:0 0 10px}
+.small{font-size:15px;color:#444}
+button,input,select{font:inherit;color:#000;background:#fff;border:1.5px solid #000;border-radius:6px;min-height:44px;max-width:100%}
+button{font-weight:700;padding:0 14px;cursor:pointer}
+button.main{background:#000;color:#fff}
+button:disabled{opacity:.45}
+input:not([type=checkbox],[type=range]),select{padding:0 10px;width:100%}
+:focus-visible{outline:3px solid #06c;outline-offset:2px}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0}
+.grow{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
+.name{font-weight:700;line-height:1.25}
+.badge{flex:none;width:50px;height:32px;background:#000;color:#fff;font-weight:800;line-height:32px;text-align:center}
+.bus{border-radius:16px}
+.walk{flex:none;display:flex;align-items:center;gap:6px;font-size:15px}
+.walk input{width:54px;text-align:center;padding:0}
+.tools{display:flex;gap:10px;padding:0 0 10px}
+.tools button{min-height:44px;font-size:15px}
+.tools .check{flex:1}
+.item+.item{border-top:1px solid #bbb}
+.wide{width:100%;margin-top:8px}
+.check{display:flex;align-items:center;gap:12px;min-height:44px}
+.check input{flex:none;width:24px;height:24px;min-height:0;margin:0;accent-color:#000}
+label.field{display:block;margin:14px 0 4px;font-weight:600}
+.pick{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px}
+.pick select{width:156px;flex:none}
+.slide{margin-top:14px}
+.slide div{display:flex;justify-content:space-between;gap:12px}
+.slide output{font-weight:700}
+input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;height:44px;margin:0;border:0;background:none;touch-action:pan-y;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:#000}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:#000}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;margin-top:-12px;border:3px solid #000;border-radius:50%;background:#fff}
+input[type=range]::-moz-range-thumb{box-sizing:border-box;width:32px;height:32px;border:3px solid #000;border-radius:50%;background:#fff}
+#nightWarmth::-webkit-slider-runnable-track{border:1.5px solid #000;height:12px;border-radius:6px;background:linear-gradient(90deg,#e8f1ff,#fff3d6,#ff9d2e)}
+#nightWarmth::-moz-range-track{box-sizing:border-box;border:1.5px solid #000;height:12px;border-radius:6px;background:linear-gradient(90deg,#e8f1ff,#fff3d6,#ff9d2e)}
+.error{margin:12px 0 0;padding:10px 12px;border:1.5px solid #b00020;border-radius:6px;color:#b00020;font-weight:600}
+.error:empty,.good:empty{display:none}
+.good{margin:12px 0 0;font-weight:600}
+footer{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1.5px solid #000;padding:12px 20px calc(12px + env(safe-area-inset-bottom))}
+footer div{max-width:420px;margin:0 auto}
+footer button{width:100%;min-height:50px}
+footer .error{margin:0 0 10px}
+dialog{width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 24px);border:2px solid #000;border-radius:10px;padding:20px;color:#000;background:#fff}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.buttons{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.buttons .main{flex:1}
+</style>
+<h1>Doorink</h1>
+
+<form id="gate" hidden>
+  <label class="field" for="code">Code on the Picco’s screen</label>
+  <input id="code" inputmode="numeric" autocomplete="off" maxlength="4" required>
+  <button class="main wide">Open</button>
+  <p class="error" id="gateError" role="alert"></p>
+</form>
+<p id="loading" role="status">Loading from the Picco…</p>
+<div id="ended" hidden tabindex="-1"><h2 id="endedTitle"></h2><p id="endedText"></p></div>
+
+<main hidden>
+  <section>
+    <h2>Stops, in order</h2>
+    <p class="small">The first two are always on the screen. The third fills in when one of them has trouble.</p>
+    <div id="stops"></div>
+    <button type="button" class="wide" id="addStop">Add a stop</button>
+  </section>
+  <section>
+    <h2>Calendars</h2>
+    <div id="calendars"></div>
+    <button type="button" class="wide" id="addCalendar">Add a calendar</button>
+  </section>
+  <section>
+    <h2>Kinds of alerts</h2>
+    <p class="small">For the stops above that have Alerts turned on.</p>
+    <label class="check"><input type="checkbox" data-alert="trouble">Delays, shuttles and suspensions</label>
+    <label class="check"><input type="checkbox" data-alert="changes">Schedule changes and detours</label>
+    <label class="check"><input type="checkbox" data-alert="planned">Planned work, a week ahead</label>
+    <label class="check"><input type="checkbox" data-alert="access">Elevators and escalators</label>
+    <p class="small">When a line with Alerts on stops running, the trouble screen appears whatever is chosen here.</p>
+  </section>
+  <section>
+    <h2>Update times</h2>
+    <p class="small">Updating more often uses more battery. The countdowns move every minute either way.</p>
+    <div class="pick"><label for="transit">Transit</label><select id="transit" data-minutes="5 10 15 20 30"></select></div>
+    <div class="pick"><label for="busy">Transit, busy hours</label><select id="busy" data-minutes="2 3 5 10"></select></div>
+    <label class="check"><input type="checkbox" data-update="mornings">Busy weekdays, 7 to 10 AM</label>
+    <label class="check"><input type="checkbox" data-update="evenings">Busy weekdays, 4 to 7 PM</label>
+    <div class="pick"><label for="weather">Weather</label><select id="weather" data-minutes="15 30 60 120"></select></div>
+    <div class="pick"><label for="calendarTimes">Calendars</label><select id="calendarTimes" data-key="calendars" data-minutes="60 120 240 720"></select></div>
+  </section>
+  <section>
+    <h2>Night</h2>
+    <p class="small">A black screen with a large clock and a low light.</p>
+    <div class="pick"><label for="nightStart">Starts at</label><select id="nightStart" data-hour="start"></select></div>
+    <div class="pick"><label for="nightEnd">Ends at</label><select id="nightEnd" data-hour="end"></select></div>
+    <div class="slide"><div><label for="nightLight">Brightness</label><output id="nightLightNow" for="nightLight"></output></div><input type="range" id="nightLight" data-light="light" min="0" max="100"></div>
+  </section>
+  <section>
+    <h2>Light button</h2>
+    <p class="small">Press Down on the Picco for more light, by day or night. After a minute, or when you press Down again, it goes back to normal.</p>
+    <div class="slide"><div><label for="buttonLight">Brightness</label><output id="buttonLightNow" for="buttonLight"></output></div><input type="range" id="buttonLight" data-light="button" min="1" max="100"></div>
+    <div class="slide"><div><label for="nightWarmth">Temperature, also at night</label><output id="nightWarmthNow" for="nightWarmth"></output></div><input type="range" id="nightWarmth" data-light="warmth" min="0" max="100"></div>
+    <p class="error" id="lightError" role="alert"></p>
+    <p class="small" style="margin-top:10px">The Picco’s light follows these sliders as you move them.</p>
+  </section>
+</main>
+<footer hidden><div><p class="error" id="saveError" role="alert"></p><button type="button" class="main" id="save">Save to Picco</button></div></footer>
+
+<dialog id="stopBox" aria-labelledby="stopTitle"><form method="dialog">
+  <h2 id="stopTitle"></h2>
+  <label class="field" for="route">Line</label><select id="route" required></select>
+  <label class="field" for="direction">Direction</label><select id="direction" required></select>
+  <label class="field" for="stop">Stop</label><select id="stop" required></select>
+  <p class="small" id="next" role="status"></p>
+  <label class="field" for="dest">Name on the screen</label><input id="dest" maxlength="14" autocomplete="off" required>
+  <label class="field" for="walk">Minutes to walk there</label><input id="walk" inputmode="numeric" pattern="[0-9]|[1-5][0-9]|60" title="0 to 60" autocomplete="off" required>
+  <p class="error" id="stopError" role="alert"></p>
+  <div class="buttons"><button class="main" id="stopDone">Done</button><button type="button" id="stopRemove">Remove</button><button type="button" data-close>Cancel</button></div>
+</form></dialog>
+
+<dialog id="calendarBox" aria-labelledby="calendarTitle"><form method="dialog">
+  <h2 id="calendarTitle"></h2>
+  <label class="field" for="label">Label on the screen</label><input id="label" maxlength="12" autocomplete="off" required>
+  <label class="field" for="url">Calendar link</label><input id="url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="webcal:// or https://">
+  <p class="small" id="urlHelp"></p>
+  <p class="error" id="calendarError" role="alert"></p>
+  <div class="buttons"><button class="main" id="calendarDone"></button><button type="button" id="calendarRemove">Remove</button><button type="button" data-close>Cancel</button></div>
+</form></dialog>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const MBTA = 'https://api-v3.mbta.com';
+let code = '', state = null, closed = false;
+
+// Names come from the MBTA and calendars, so they only ever go in as text.
+function el(tag, props, ...inside) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...inside.filter(x => x != null));
+  return e;
+}
+
+class Told extends Error {}  // words meant for the person at the phone
+
+// Older phones have no AbortSignal.timeout.
+const within = ms => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
+
+async function picco(path, body) {
+  let r;
+  try {
+    r = await fetch('/api/' + path, {method: 'POST', headers: {'X-Code': code, 'Content-Type': 'application/json'},
+                                     body: JSON.stringify(body || {}), signal: within(path === 'calendar' ? 50000 : 12000)});
+  } catch (e) {
+    throw new Told('The Picco did not answer. If its screen no longer shows a code, hold its power button and press Up to open this page again.');
+  }
+  const answer = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Told(answer.error || 'The Picco could not do that.'), {status: r.status});
+  return answer;
+}
+
+function end(title, words) {
+  closed = true;
+  document.querySelectorAll('main,footer,#gate,#loading').forEach(e => e.hidden = true);
+  document.querySelectorAll('dialog[open]').forEach(d => d.close());
+  $('endedTitle').textContent = title;
+  $('endedText').textContent = words;
+  $('ended').hidden = false;
+  $('ended').focus();
+}
+
+// ---- Opening ----
+
+async function open() {
+  $('gate').hidden = true;
+  $('loading').hidden = false;
+  try {
+    state = await picco('settings');
+  } catch (e) {
+    $('loading').hidden = true;
+    $('gate').hidden = false;
+    $('gateError').textContent = e.message;
+    $('code').value = '';
+    $('code').focus();
+    return;
+  }
+  $('loading').hidden = true;
+  document.querySelector('main').hidden = document.querySelector('footer').hidden = false;
+  show();
+}
+
+$('gate').onsubmit = e => {
+  e.preventDefault();
+  code = $('code').value.trim();
+  $('gateError').textContent = '';
+  open();
+};
+
+// ---- The page ----
+
+const every = m => m < 60 ? `Every ${m} min` : m === 60 ? 'Every hour' : `Every ${m / 60} hours`;
+
+function show() {
+  $('stops').replaceChildren(...state.stops.map((s, i) => {
+    const walk = el('input', {value: s.walk, inputMode: 'numeric', maxLength: 2, autocomplete: 'off'});
+    walk.setAttribute('aria-label', `Minutes to walk to ${s.name}`);
+    walk.oninput = () => s.walk = /^\d+$/.test(walk.value.trim()) ? Number(walk.value) : -1;
+    const up = el('button', {type: 'button', textContent: 'Move up', onclick: () => {
+      state.stops.splice(i - 1, 0, ...state.stops.splice(i, 1));
+      show();
+      $('stops').children[i - 1].querySelector('.edit').focus();
+    }});
+    up.setAttribute('aria-label', `Move ${s.badge} up`);
+    const edit = el('button', {type: 'button', className: 'edit', textContent: 'Change', onclick: () => editStop(i)});
+    edit.setAttribute('aria-label', `Change ${s.badge}, ${s.name}`);
+    const alerts = el('input', {type: 'checkbox', checked: s.alerts, onchange: () => s.alerts = alerts.checked});
+    alerts.setAttribute('aria-label', `Alerts for ${s.badge}, ${s.name}`);
+    return el('div', {className: 'item'},
+      el('div', {className: 'row'},
+        el('div', {className: 'badge' + (s.kind === 'bus' ? ' bus' : ''), textContent: s.badge}),
+        el('div', {className: 'grow'}, el('div', {className: 'name', textContent: s.name}), el('div', {className: 'small', textContent: 'To ' + s.dest})),
+        el('div', {className: 'walk'}, 'Walk', walk)),
+      el('div', {className: 'tools'}, el('label', {className: 'check'}, alerts, 'Alerts'), edit, i ? up : null));
+  }));
+  $('addStop').hidden = state.stops.length >= 3;
+
+  $('calendars').replaceChildren(...(state.calendars.length ? state.calendars.map((c, i) => {
+    const edit = el('button', {type: 'button', textContent: 'Edit', onclick: () => editCalendar(i)});
+    edit.setAttribute('aria-label', 'Edit ' + c.label);
+    return el('div', {className: 'item row'},
+      el('div', {className: 'grow'}, el('div', {className: 'name', textContent: c.label}),
+         el('div', {className: 'small', textContent: c.found || 'Link saved, from ' + c.site})), edit);
+  }) : [el('p', {className: 'small', textContent: 'None yet.'})]));
+  $('addCalendar').hidden = state.calendars.length >= 4;
+
+  document.querySelectorAll('[data-alert]').forEach(b => {
+    b.checked = state.alerts[b.dataset.alert];
+    b.onchange = () => state.alerts[b.dataset.alert] = b.checked;
+  });
+  document.querySelectorAll('[data-update]').forEach(b => {
+    b.checked = state.updates[b.dataset.update];
+    b.onchange = () => { state.updates[b.dataset.update] = b.checked; busy(); };
+  });
+  document.querySelectorAll('[data-minutes]').forEach(s => {
+    const key = s.dataset.key || s.id, now = state.updates[key];
+    const choices = [...new Set([...s.dataset.minutes.split(' ').map(Number), now])].sort((a, b) => a - b);
+    s.replaceChildren(...choices.map(m => el('option', {value: m, textContent: every(m)})));
+    s.value = now;
+    s.onchange = () => state.updates[key] = Number(s.value);
+  });
+  document.querySelectorAll('[data-hour]').forEach(s => {
+    s.replaceChildren(...Array.from({length: 24}, (_, h) => el('option', {value: h, textContent: hour(h)})));
+    s.value = state.night[s.dataset.hour];
+    s.onchange = () => state.night[s.dataset.hour] = Number(s.value);
+  });
+  document.querySelectorAll('[data-light]').forEach(s => {
+    const key = s.dataset.light;
+    const say = () => s.setAttribute('aria-valuetext', $(s.id + 'Now').value = key === 'warmth' ? warmth(state.night.warmth) : state.night[key] ? state.night[key] + '%' : 'Off');
+    s.value = state.night[key];
+    say();
+    s.oninput = () => { state.night[key] = Number(s.value); say(); tryLight(key === 'light' ? state.night.light : state.night.button); };
+  });
+  busy();
+}
+const hour = h => h === 0 ? 'Midnight' : h === 12 ? 'Noon' : h < 12 ? h + ' AM' : h - 12 + ' PM';
+
+// One at a time, and always ending on the latest choice.
+const warmth = v => v === 0 ? 'White' : v === 100 ? 'Amber' : v + '% warm';
+let trying = false, latest = '';
+async function tryLight(percent) {
+  latest = JSON.stringify({light: percent, warmth: state.night.warmth});
+  if (trying) return;
+  trying = true;
+  $('lightError').textContent = '';
+  try {
+    for (let sent = ''; sent !== latest;) {
+      sent = latest;
+      await picco('light', JSON.parse(sent));
+    }
+  } catch (e) {
+    $('lightError').textContent = e.message;
+  }
+  trying = false;
+}
+const busy = () => $('busy').disabled = !state.updates.mornings && !state.updates.evenings;
+
+// ---- Stops, looked up from the MBTA by the phone itself ----
+
+let routes = null, editing = -1;
+
+async function mbta(path) {
+  let r;
+  try {
+    r = await fetch(MBTA + path, {referrerPolicy: 'no-referrer', signal: within(15000)});
+  } catch (e) { /* told below */ }
+  if (!r || !r.ok) throw new Told(r && r.status === 429 ? 'The MBTA is asking for a pause. Try again in a minute.' : 'The MBTA’s stop list could not be loaded. Check the phone’s internet and try again.');
+  return (await r.json()).data;
+}
+
+const kinds = ['train', 'train', 'train', 'bus', 'ferry'];
+function badge(r) {
+  const a = r.attributes;
+  if (a.type === 3) return a.short_name.slice(0, 4);
+  if (a.type === 2) return 'CR';
+  if (a.type === 4) return 'F';
+  if (r.id.startsWith('Green')) return 'GL';
+  return {Red: 'RL', Orange: 'OL', Blue: 'BL', Mattapan: 'M'}[r.id] || r.id.slice(0, 2).toUpperCase();
+}
+const shortName = d => d.replace(/ (Square|Station)$/, '').replace(/\/Tufts$/, '').slice(0, 14).trim();
+const group = r => r.attributes.type < 2 ? 'Subway' : r.attributes.type === 2 ? 'Commuter Rail' : r.attributes.type === 4 ? 'Ferry'
+  : r.attributes.short_name.startsWith('SL') ? 'Silver Line' : 'Bus';
+const routeName = r => {
+  const a = r.attributes;
+  return a.type === 3 ? `${a.short_name}: ${a.long_name}` : a.long_name;
+};
+
+function options(select, items, chosen) {
+  select.replaceChildren(...items);
+  if (chosen != null) select.value = chosen;
+  if (select.selectedIndex < 0) select.selectedIndex = 0;
+}
+const pickOne = words => el('option', {value: '', textContent: words});
+const route = () => routes.find(r => r.id === $('route').value);
+
+async function loadStops(chosen) {
+  const r = route(), d = $('direction').value;
+  $('stop').disabled = true;
+  $('next').textContent = '';
+  if (!r || d === '') return options($('stop'), [pickOne(r ? 'Pick a direction first' : 'Pick a line first')]);
+  options($('stop'), [pickOne('Loading…')]);
+  const asked = r.id + d;
+  let list = await mbta(`/stops?filter%5Broute%5D=${encodeURIComponent(r.id)}&filter%5Bdirection_id%5D=${d}&fields%5Bstop%5D=name`);
+  if (!route() || asked !== route().id + $('direction').value) return;  // changed meanwhile
+  // Nobody can leave from the last stop of a train line.
+  if (r.attributes.type < 3 && list.length > 2) list = list.slice(0, -1);
+  options($('stop'), [pickOne('Pick a stop'), ...list.map(s => el('option', {value: s.id, textContent: s.attributes.name}))], chosen);
+  $('stop').disabled = false;
+  showNext();
+}
+
+function loadDirections(chosen) {
+  const r = route();
+  $('direction').disabled = !r;
+  options($('direction'), r ? [pickOne('Pick a direction'), ...r.attributes.direction_destinations.map((d, i) =>
+    el('option', {value: i, textContent: `To ${d} (${r.attributes.direction_names[i].toLowerCase()})`}))] : [pickOne('Pick a line first')], chosen);
+}
+
+// The MBTA lists stops that few trips use, so show what is coming before the choice is made.
+async function showNext() {
+  const r = route(), d = $('direction').value, stop = $('stop').value;
+  $('next').textContent = '';
+  if (!r || !stop) return;
+  $('next').textContent = 'Looking up the next departures…';
+  let words = '';
+  try {
+    const list = await mbta(`/predictions?filter%5Bstop%5D=${encodeURIComponent(stop)}&filter%5Broute%5D=${encodeURIComponent(r.id)}&filter%5Bdirection_id%5D=${d}&sort=departure_time&fields%5Bprediction%5D=departure_time,schedule_relationship`);
+    const minutes = list.filter(p => p.attributes.departure_time && !['SKIPPED', 'CANCELLED'].includes(p.attributes.schedule_relationship))
+      .map(p => Math.floor((new Date(p.attributes.departure_time) - Date.now()) / 60000)).filter(m => m >= 0).slice(0, 3);
+    words = minutes.length ? `Next: ${minutes.join(', ')} min` : 'No live departures right now. If that is a surprise, check that this is the right stop.';
+  } catch (e) { /* only a hint, so say nothing */ }
+  if ($('stop').value === stop && $('direction').value === d && route() === r) $('next').textContent = words;
+}
+$('stop').onchange = showNext;
+
+const stopTrouble = e => { $('stopError').textContent = e instanceof Told ? e.message : 'Something went wrong. Try again.'; };
+
+async function editStop(i) {
+  editing = i;
+  const s = state.stops[i];
+  $('stopTitle').textContent = s ? 'Change this stop' : 'Add a stop';
+  $('stopError').textContent = '';
+  $('dest').value = s ? s.dest : '';
+  $('walk').value = s && s.walk >= 0 ? s.walk : '';
+  $('stopRemove').hidden = !s || state.stops.length <= 2;
+  $('stopDone').disabled = true;
+  ['route', 'direction', 'stop'].forEach(n => { options($(n), [pickOne('Loading…')]); $(n).disabled = true; });
+  $('stopBox').showModal();
+  try {
+    routes = routes || await mbta('/routes?sort=sort_order&fields%5Broute%5D=short_name,long_name,type,direction_names,direction_destinations');
+    const groups = {};
+    for (const r of routes) (groups[group(r)] = groups[group(r)] || []).push(el('option', {value: r.id, textContent: routeName(r)}));
+    options($('route'), [pickOne('Pick a line'), ...['Subway', 'Silver Line', 'Bus', 'Commuter Rail', 'Ferry'].filter(g => groups[g])
+      .map(g => el('optgroup', {label: g}, ...groups[g]))], s && s.route);
+    $('route').disabled = false;
+    loadDirections(s && s.direction);
+    await loadStops(s && s.stop);
+    $('stopDone').disabled = false;
+  } catch (e) { stopTrouble(e); }
+}
+
+$('route').onchange = () => { $('stopError').textContent = ''; $('dest').value = ''; loadDirections(); loadStops().catch(stopTrouble); };
+$('direction').onchange = () => {
+  $('stopError').textContent = '';
+  const d = $('direction').value;
+  $('dest').value = d === '' ? '' : shortName(route().attributes.direction_destinations[d]);
+  loadStops().catch(stopTrouble);
+};
+$('stopBox').querySelector('form').onsubmit = e => {
+  const r = route();
+  if (!r || !$('stop').value) {  // still loading, or it could not be loaded
+    e.preventDefault();
+    $('stopError').textContent = 'Pick a stop first. If there are none to pick, choose the direction again.';
+    return;
+  }
+  const s = {badge: badge(r), kind: kinds[r.attributes.type], dest: $('dest').value.trim(), route: r.id, stop: $('stop').value,
+             name: $('stop').selectedOptions[0].textContent, direction: Number($('direction').value), walk: Number($('walk').value)};
+  const old = state.stops[editing];
+  s.alerts = old && old.route === s.route ? old.alerts : true;
+  if (editing < state.stops.length) state.stops[editing] = s; else state.stops.push(s);
+  show();
+};
+$('stopRemove').onclick = () => { state.stops.splice(editing, 1); $('stopBox').close(); show(); };
+$('addStop').onclick = () => editStop(state.stops.length);
+
+// ---- Calendars, tried out by the Picco ----
+
+function editCalendar(i) {
+  editing = i;
+  const c = state.calendars[i];
+  $('calendarTitle').textContent = c ? 'Edit this calendar' : 'Add a calendar';
+  $('label').value = c ? c.label : '';
+  $('url').value = '';
+  $('url').required = !c;
+  $('urlHelp').textContent = c ? 'Leave this empty to keep the link it has. The Picco does not show saved links.'
+    : 'The calendar’s public or subscription link. Anyone who has it can read that calendar.';
+  $('calendarError').textContent = '';
+  $('calendarDone').textContent = c ? 'Done' : 'Test and add';
+  $('calendarDone').disabled = false;
+  $('calendarRemove').hidden = !c;
+  $('calendarBox').showModal();
+}
+$('calendarBox').querySelector('form').onsubmit = async e => {
+  e.preventDefault();
+  const label = $('label').value.trim(), url = $('url').value.trim(), old = state.calendars[editing];
+  if (!label) { $('calendarError').textContent = 'Give it a label.'; return; }
+  let c = {...old, label};
+  if (url) {
+    const say = $('calendarDone').textContent;
+    $('calendarDone').disabled = true;
+    $('calendarDone').textContent = 'Testing…';
+    $('calendarError').textContent = '';
+    try {
+      const {events} = await picco('calendar', {url});
+      c = {label, url, found: events ? `Works: ${events} ${events === 1 ? 'event' : 'events'} in the next two weeks` : 'Works, but nothing in the next two weeks'};
+    } catch (x) {
+      $('calendarError').textContent = x.message;
+      return;
+    } finally {
+      $('calendarDone').disabled = false;
+      $('calendarDone').textContent = say;
+    }
+    if (!$('calendarBox').open) return;  // canceled while testing
+  }
+  if (old) state.calendars[editing] = c; else state.calendars.push(c);
+  $('calendarBox').close();
+  show();
+};
+$('calendarRemove').onclick = () => { state.calendars.splice(editing, 1); $('calendarBox').close(); show(); };
+$('addCalendar').onclick = () => editCalendar(state.calendars.length);
+
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+
+// ---- Saving, and staying open only while in use ----
+
+$('save').onclick = async () => {
+  $('saveError').textContent = '';
+  $('save').disabled = true;
+  $('save').textContent = 'Saving…';
+  try {
+    await picco('save', {...state, calendars: state.calendars.map(c => c.url ? {label: c.label, url: c.url} : {label: c.label, keep: c.keep})});
+    end('Saved', 'The Picco is updating now and has closed this page. To change something else, hold its power button and press Up.');
+  } catch (e) {
+    $('saveError').textContent = e.message;
+  }
+  $('save').disabled = false;
+  $('save').textContent = 'Save to Picco';
+};
+
+// The Picco closes the page after five minutes without a sign of life, so tell it when something is touched.
+let told = Date.now();
+for (const kind of ['input', 'click', 'scroll', 'keydown'])
+  addEventListener(kind, () => {
+    if (!state || closed || Date.now() - told < 20000) return;
+    told = Date.now();
+    picco('ping').catch(() => {});
+  }, {passive: true, capture: true});
+
+code = /^#\d{4}$/.test(location.hash) ? location.hash.slice(1) : '';
+if (location.hash) history.replaceState(null, '', '/');
+// A new QR code scanned while the page is still there from last time changes only the part after #.
+addEventListener('hashchange', () => { if (location.hash) location.reload(); });
+if (code) open();
+else { $('loading').hidden = true; $('gate').hidden = false; $('code').focus(); }
+</script>
+</html>

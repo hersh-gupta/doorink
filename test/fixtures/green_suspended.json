@@ -1,0 +1,1 @@
+{"data":[{"attributes":{"departure_time":null,"schedule_relationship":"CANCELLED"},"id":"prediction-90000013-70240-490-Green-E","relationships":{"route":{"data":{"id":"Green-E","type":"route"}},"stop":{"data":{"id":"70240","type":"stop"}},"trip":{"data":{"id":"90000013","type":"trip"}},"vehicle":{"data":null}},"type":"prediction"}],"jsonapi":{"version":"1.0"}}

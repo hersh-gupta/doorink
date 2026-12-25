@@ -1,0 +1,6 @@
+{
+  "name": "Calendar",
+  "version": "1.0.0",
+  "description": "CrossFade's calendar reader, unchanged: a streaming .ics parser with repeating events and time zones.",
+  "license": "MIT"
+}

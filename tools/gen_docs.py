@@ -20,7 +20,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 WIKI, DOCS = ROOT / "wiki", ROOT / "docs"
-SITE = "https://hersh-gupta.github.io/doorink/"
+SITE = "https://doorink.netlify.app/"
 CODE = "https://github.com/hersh-gupta/doorink"
 VERSION = " ".join(re.findall(r'"(.+)"', (ROOT / "lib/dash/version.h").read_text(encoding="utf-8")))  # alpha 0.1.4
 TAGLINE = "Your personal dashboard on a small e-ink reader by the door"

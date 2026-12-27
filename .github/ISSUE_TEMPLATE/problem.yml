@@ -4,7 +4,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        [Troubleshooting](https://hersh-gupta.github.io/doorink/troubleshooting.html) may have the answer already.
+        [Troubleshooting](https://github.com/hersh-gupta/doorink/blob/main/wiki/troubleshooting.md) may have the answer already.
 
         **Issues are public. Do not attach a backup of your reader, and do not paste calendar links.** A backup holds your Wi-Fi password, and anyone with a calendar link can read that calendar.
   - type: textarea

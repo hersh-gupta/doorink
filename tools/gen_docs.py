@@ -39,7 +39,7 @@ def fonts():
     letters = [*range(0x20, 0x7F), *range(0xA0, 0x180), 0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2026, 0x2190, 0x2192]
     for source, limits, codes, name in (("Archivo", {"wdth": 100, "wght": (400, 800)}, letters, "archivo"),
                                         ("PlaywriteTZ", {"wght": 400}, [ord(c) for c in "Doorink"], "name")):
-        font = instancer.instantiateVariableFont(TTFont(ROOT / "assets" / f"{source}.ttf"), limits)
+        font = instancer.instantiateVariableFont(TTFont(ROOT / "assets" / f"{source}.ttf", recalcTimestamp=False), limits)
         options = subset.Options(layout_features=["*"], flavor="woff2")
         cut = subset.Subsetter(options)
         cut.populate(unicodes=codes)

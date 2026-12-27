@@ -1,5 +1,5 @@
-* text=auto
-*.sh text eol=lf
+# The same bytes on every computer: web/phone.html is built into the firmware.
+* text=auto eol=lf
 *.ics -text
 *.png binary
 *.ttf binary

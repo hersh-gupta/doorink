@@ -1,6 +1,7 @@
-"""Tries the phone page on this computer, without a Picco: python tools/page_server.py, then open the address shown.
+"""Tries the phone page on this computer, without a reader: python tools/page_server.py, then open the address shown.
 
-Run tools/test.sh first. Nothing here is sent to a Picco, and the calendars are made up.
+Run tools/test.sh first. Nothing here is sent to a reader, and the calendars are made up. Stops are really
+looked up.
 """
 import subprocess
 import sys
@@ -9,7 +10,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
 port = int(sys.argv[1]) if len(sys.argv) > 1 else 8123
-picco = subprocess.Popen([str(root / "build" / "page.exe")], cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+reader = subprocess.Popen([str(root / "build" / "page.exe")], cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -20,7 +21,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         # The same rule as in src/phone_server.cpp
         self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
-                         "connect-src 'self' https://api-v3.mbta.com; form-action 'none'; frame-ancestors 'none'; base-uri 'none'")
+                         "connect-src 'self' https://geocoding-api.open-meteo.com; form-action 'none'; frame-ancestors 'none'; base-uri 'none'")
         self.end_headers()
         self.wfile.write(body)
 
@@ -36,10 +37,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         code = "".join(c for c in self.headers.get("X-Code", "") if c.isalnum()) or "-"
-        picco.stdin.write(f"{self.path} {code} {len(body)}\n".encode() + body)
-        picco.stdin.flush()
-        status, length = picco.stdout.readline().split()
-        self.answer(int(status), "application/json", picco.stdout.read(int(length)))
+        reader.stdin.write(f"{self.path} {code} {len(body)}\n".encode() + body)
+        reader.stdin.flush()
+        status, length = reader.stdout.readline().split()
+        self.answer(int(status), "application/json", reader.stdout.read(int(length)))
 
 
 print(f"http://localhost:{port}/#4827", flush=True)

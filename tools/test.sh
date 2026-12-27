@@ -10,7 +10,7 @@ for f in lib/dash/*.cpp lib/Calendar/*.cpp test/host/test.cpp test/host/page.cpp
   o=build/$(basename "$f").o
   if [ -f "$o" ] && [ -z "$(find "$f" lib/dash/*.h lib/Calendar/*.h -newer "$o")" ]; then continue; fi
   case $f in *.c) lang="cc -std=c11 -w" ;; *) lang="c++ -std=c++20 -Wall -Wextra" ;; esac
-  $zig $lang -O1 -I lib/Calendar -I $deps/ArduinoJson/src -I $deps/QRCode/src -c -o "$o" "$f" & pids="$pids $!"
+  $zig $lang -O1 -DDOORINK_MBTA=1 -I lib/Calendar -I $deps/ArduinoJson/src -I $deps/QRCode/src -c -o "$o" "$f" & pids="$pids $!"
 done
 for p in $pids; do wait "$p" || exit 1; done
 # Zig on Windows sometimes trips over its own cache here and works on the next try.

@@ -22,6 +22,11 @@ input:not([type=checkbox],[type=range]),select{padding:0 10px;width:100%}
 .row{display:flex;align-items:center;gap:12px;padding:10px 0}
 .grow{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
 .name{font-weight:700;line-height:1.25}
+a{color:inherit}
+.choice{display:block;min-height:48px;padding:8px 12px;text-align:left;overflow-wrap:anywhere}
+.choice span.small,.to{display:block;font-weight:400}
+.choice .to{font-weight:700}
+.line{display:flex;align-items:center;gap:12px}
 .badge{flex:none;width:50px;height:32px;background:#000;color:#fff;font-weight:800;line-height:32px;text-align:center}
 .bus{border-radius:16px}
 .walk{flex:none;display:flex;align-items:center;gap:6px;font-size:15px}
@@ -61,25 +66,35 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <h1>Doorink</h1>
 
 <form id="gate" hidden>
-  <label class="field" for="code">Code on the Picco’s screen</label>
+  <label class="field" for="code">Code on the reader’s screen</label>
   <input id="code" inputmode="numeric" autocomplete="off" maxlength="4" required>
   <button class="main wide">Open</button>
   <p class="error" id="gateError" role="alert"></p>
 </form>
-<p id="loading" role="status">Loading from the Picco…</p>
+<p id="loading" role="status">Loading from the reader…</p>
 <div id="ended" hidden tabindex="-1"><h2 id="endedTitle"></h2><p id="endedText"></p></div>
 
 <main hidden>
+  <section>
+    <h2>Place</h2>
+    <p class="small">For the weather, the clock, and which stops to look among first.</p>
+    <div class="row"><div class="grow name" id="place"></div><button type="button" id="changePlace">Change</button></div>
+    <div class="pick"><label for="units">Temperatures</label><select id="units"><option value="f">Fahrenheit</option><option value="c">Celsius</option></select></div>
+    <div class="pick"><label for="clock">Clock</label><select id="clock"><option value="12">12-hour, 2:44</option><option value="24">24-hour, 14:44</option></select></div>
+  </section>
   <section>
     <h2>Stops, in order</h2>
     <p class="small">The first two are always on the screen. The third fills in when one of them has trouble.</p>
     <div id="stops"></div>
     <button type="button" class="wide" id="addStop">Add a stop</button>
+    <p class="small" style="margin-top:14px">Departures come from <a href="https://transitous.org/sources/" target="_blank" rel="noreferrer">Transitous and the agencies it gathers</a>. Stops © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors.</p>
   </section>
   <section>
     <h2>Calendars</h2>
-    <div id="calendars"></div>
-    <button type="button" class="wide" id="addCalendar">Add a calendar</button>
+    <label class="check"><input type="checkbox" id="calendarOn">Show calendars</label>
+    <p class="small" id="calendarOff">Nothing is downloaded, and your links stay saved. Up on the reader opens the status page instead.</p>
+    <div id="calendarList"><div id="calendars"></div>
+    <button type="button" class="wide" id="addCalendar">Add a calendar</button></div>
   </section>
   <section>
     <h2>Kinds of alerts</h2>
@@ -95,39 +110,58 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <p class="small">Updating more often uses more battery. The countdowns move every minute either way.</p>
     <div class="pick"><label for="transit">Transit</label><select id="transit" data-minutes="5 10 15 20 30"></select></div>
     <div class="pick"><label for="busy">Transit, busy hours</label><select id="busy" data-minutes="2 3 5 10"></select></div>
-    <label class="check"><input type="checkbox" data-update="mornings">Busy weekdays, 7 to 10 AM</label>
-    <label class="check"><input type="checkbox" data-update="evenings">Busy weekdays, 4 to 7 PM</label>
+    <label class="check"><input type="checkbox" data-update="mornings"><span data-hours="7 10"></span></label>
+    <label class="check"><input type="checkbox" data-update="evenings"><span data-hours="16 19"></span></label>
     <div class="pick"><label for="weather">Weather</label><select id="weather" data-minutes="15 30 60 120"></select></div>
-    <div class="pick"><label for="calendarTimes">Calendars</label><select id="calendarTimes" data-key="calendars" data-minutes="60 120 240 720"></select></div>
+    <div class="pick" id="calendarPick"><label for="calendarTimes">Calendars</label><select id="calendarTimes" data-key="calendars" data-minutes="60 120 240 720"></select></div>
   </section>
   <section>
     <h2>Night</h2>
-    <p class="small">A black screen with a large clock and a low light.</p>
+    <p class="small">A black screen with a large clock<span class="lit"> and a low light</span>.</p>
     <div class="pick"><label for="nightStart">Starts at</label><select id="nightStart" data-hour="start"></select></div>
     <div class="pick"><label for="nightEnd">Ends at</label><select id="nightEnd" data-hour="end"></select></div>
-    <div class="slide"><div><label for="nightLight">Brightness</label><output id="nightLightNow" for="nightLight"></output></div><input type="range" id="nightLight" data-light="light" min="0" max="100"></div>
+    <div class="slide lit"><div><label for="nightLight">Brightness</label><output id="nightLightNow" for="nightLight"></output></div><input type="range" id="nightLight" data-light="light" min="0" max="100"></div>
   </section>
-  <section>
+  <section class="lit">
     <h2>Light button</h2>
-    <p class="small">Press Down on the Picco for more light, by day or night. After a minute, or when you press Down again, it goes back to normal.</p>
+    <p class="small">Press Down on the reader for more light, by day or night. After a minute, or when you press Down again, it goes back to normal.</p>
     <div class="slide"><div><label for="buttonLight">Brightness</label><output id="buttonLightNow" for="buttonLight"></output></div><input type="range" id="buttonLight" data-light="button" min="1" max="100"></div>
     <div class="slide"><div><label for="nightWarmth">Temperature, also at night</label><output id="nightWarmthNow" for="nightWarmth"></output></div><input type="range" id="nightWarmth" data-light="warmth" min="0" max="100"></div>
     <p class="error" id="lightError" role="alert"></p>
-    <p class="small" style="margin-top:10px">The Picco’s light follows these sliders as you move them.</p>
+    <p class="small" style="margin-top:10px">The reader’s light follows these sliders as you move them.</p>
+  </section>
+  <section id="switchPart">
+    <h2>Side switch</h2>
+    <label class="check"><input type="checkbox" id="switchOff">Turns the reader off</label>
+    <p class="small">A picture stays on the screen, and nothing updates until you slide it back.</p>
   </section>
 </main>
-<footer hidden><div><p class="error" id="saveError" role="alert"></p><button type="button" class="main" id="save">Save to Picco</button></div></footer>
+<footer hidden><div><p class="error" id="saveError" role="alert"></p><button type="button" class="main" id="save">Save to reader</button></div></footer>
 
 <dialog id="stopBox" aria-labelledby="stopTitle"><form method="dialog">
   <h2 id="stopTitle"></h2>
-  <label class="field" for="route">Line</label><select id="route" required></select>
-  <label class="field" for="direction">Direction</label><select id="direction" required></select>
-  <label class="field" for="stop">Stop</label><select id="stop" required></select>
-  <p class="small" id="next" role="status"></p>
-  <label class="field" for="dest">Name on the screen</label><input id="dest" maxlength="14" autocomplete="off" required>
-  <label class="field" for="walk">Minutes to walk there</label><input id="walk" inputmode="numeric" pattern="[0-9]|[1-5][0-9]|60" title="0 to 60" autocomplete="off" required>
+  <div id="stopSearch">
+    <label class="field" for="stopText">Name of the stop</label><input id="stopText" maxlength="60" autocomplete="off" autocorrect="off">
+    <p class="small" id="stopHelp" role="status" style="margin-top:8px"></p>
+    <div id="choices" role="group" aria-labelledby="stopHelp"></div>
+  </div>
+  <div id="stopDetails">
+    <div class="row"><div class="grow"><div class="name" id="pickedStop"></div><div class="small" id="pickedLine"></div></div><button type="button" id="stopOther">Pick another</button></div>
+    <label class="field" for="dest">Name on the screen</label><input id="dest" maxlength="14" autocomplete="off">
+    <label class="field" for="badgeText">Short sign for the line</label><input id="badgeText" maxlength="4" autocomplete="off" autocapitalize="characters">
+    <label class="field" for="walk">Minutes to walk there</label><input id="walk" inputmode="numeric" autocomplete="off">
+  </div>
   <p class="error" id="stopError" role="alert"></p>
   <div class="buttons"><button class="main" id="stopDone">Done</button><button type="button" id="stopRemove">Remove</button><button type="button" data-close>Cancel</button></div>
+</form></dialog>
+
+<dialog id="placeBox" aria-labelledby="placeTitle"><form method="dialog">
+  <h2 id="placeTitle">Another place</h2>
+  <label class="field" for="town">Town or postal code</label><input id="town" maxlength="60" autocomplete="off" required>
+  <p class="small" id="placeHelp" style="margin-top:8px">Your phone looks it up at Open-Meteo, which also gives the forecast.</p>
+  <div id="places" role="group" aria-label="Places found"></div>
+  <p class="error" id="placeError" role="alert"></p>
+  <div class="buttons"><button class="main" id="placeFind">Find</button><button type="button" data-close>Cancel</button></div>
 </form></dialog>
 
 <dialog id="calendarBox" aria-labelledby="calendarTitle"><form method="dialog">
@@ -142,10 +176,9 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
-const MBTA = 'https://api-v3.mbta.com';
 let code = '', state = null, closed = false;
 
-// Names come from the MBTA and calendars, so they only ever go in as text.
+// Names come from transit agencies and calendars, so they only ever go in as text.
 function el(tag, props, ...inside) {
   const e = Object.assign(document.createElement(tag), props);
   e.append(...inside.filter(x => x != null));
@@ -157,16 +190,16 @@ class Told extends Error {}  // words meant for the person at the phone
 // Older phones have no AbortSignal.timeout.
 const within = ms => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
 
-async function picco(path, body) {
+async function reader(path, body) {
   let r;
   try {
     r = await fetch('/api/' + path, {method: 'POST', headers: {'X-Code': code, 'Content-Type': 'application/json'},
-                                     body: JSON.stringify(body || {}), signal: within(path === 'calendar' ? 50000 : 12000)});
+                                     body: JSON.stringify(body || {}), signal: within({calendar: 50000, stops: 40000, lines: 40000}[path] || 12000)});
   } catch (e) {
-    throw new Told('The Picco did not answer. If its screen no longer shows a code, hold its power button and press Up to open this page again.');
+    throw new Told('The reader did not answer. If its screen no longer shows a code, hold its power button and press Up to open this page again.');
   }
   const answer = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Told(answer.error || 'The Picco could not do that.'), {status: r.status});
+  if (!r.ok) throw Object.assign(new Told(answer.error || 'The reader could not do that.'), {status: r.status});
   return answer;
 }
 
@@ -186,7 +219,7 @@ async function open() {
   $('gate').hidden = true;
   $('loading').hidden = false;
   try {
-    state = await picco('settings');
+    state = await reader('settings');
   } catch (e) {
     $('loading').hidden = true;
     $('gate').hidden = false;
@@ -228,12 +261,23 @@ function show() {
     alerts.setAttribute('aria-label', `Alerts for ${s.badge}, ${s.name}`);
     return el('div', {className: 'item'},
       el('div', {className: 'row'},
-        el('div', {className: 'badge' + (s.kind === 'bus' ? ' bus' : ''), textContent: s.badge}),
+        el('div', {className: 'badge' + (signs[s.kind] || ''), textContent: s.badge}),
         el('div', {className: 'grow'}, el('div', {className: 'name', textContent: s.name}), el('div', {className: 'small', textContent: 'To ' + s.dest})),
         el('div', {className: 'walk'}, 'Walk', walk)),
       el('div', {className: 'tools'}, el('label', {className: 'check'}, alerts, 'Alerts'), edit, i ? up : null));
   }));
   $('addStop').hidden = state.stops.length >= 3;
+  $('place').textContent = state.place.name;
+  $('units').value = state.fahrenheit ? 'f' : 'c';
+  $('units').onchange = () => state.fahrenheit = $('units').value === 'f';
+  $('clock').value = state.clock24 ? '24' : '12';
+  $('clock').onchange = () => { state.clock24 = $('clock').value === '24'; show(); };
+  document.querySelectorAll('.lit').forEach(e => e.hidden = !state.reader.light);
+  $('switchPart').hidden = !state.reader.switch;
+  document.querySelectorAll('[data-hours]').forEach(e => {
+    const [from, to] = e.dataset.hours.split(' ').map(Number);
+    e.textContent = `Busy weekdays, ${hour(from)} to ${hour(to)}`;
+  });
 
   $('calendars').replaceChildren(...(state.calendars.length ? state.calendars.map((c, i) => {
     const edit = el('button', {type: 'button', textContent: 'Edit', onclick: () => editCalendar(i)});
@@ -243,6 +287,11 @@ function show() {
          el('div', {className: 'small', textContent: c.found || 'Link saved, from ' + c.site})), edit);
   }) : [el('p', {className: 'small', textContent: 'None yet.'})]));
   $('addCalendar').hidden = state.calendars.length >= 4;
+  $('calendarOn').checked = state.calendarOn;
+  $('calendarOn').onchange = () => { state.calendarOn = $('calendarOn').checked; showCalendars(); };
+  showCalendars();
+  $('switchOff').checked = state.switchOff;
+  $('switchOff').onchange = () => state.switchOff = $('switchOff').checked;
 
   document.querySelectorAll('[data-alert]').forEach(b => {
     b.checked = state.alerts[b.dataset.alert];
@@ -273,7 +322,7 @@ function show() {
   });
   busy();
 }
-const hour = h => h === 0 ? 'Midnight' : h === 12 ? 'Noon' : h < 12 ? h + ' AM' : h - 12 + ' PM';
+const hour = h => state.clock24 ? h + ':00' : h === 0 ? 'Midnight' : h === 12 ? 'Noon' : h < 12 ? h + ' AM' : h - 12 + ' PM';
 
 // One at a time, and always ending on the latest choice.
 const warmth = v => v === 0 ? 'White' : v === 100 ? 'Amber' : v + '% warm';
@@ -286,135 +335,125 @@ async function tryLight(percent) {
   try {
     for (let sent = ''; sent !== latest;) {
       sent = latest;
-      await picco('light', JSON.parse(sent));
+      await reader('light', JSON.parse(sent));
     }
   } catch (e) {
     $('lightError').textContent = e.message;
   }
   trying = false;
 }
+const showCalendars = () => {
+  $('calendarOff').hidden = state.calendarOn;
+  $('calendarList').hidden = $('calendarPick').hidden = !state.calendarOn;
+};
 const busy = () => $('busy').disabled = !state.updates.mornings && !state.updates.evenings;
 
-// ---- Stops, looked up from the MBTA by the phone itself ----
+// ---- Stops, looked up by the reader ----
 
-let routes = null, editing = -1;
-
-async function mbta(path) {
-  let r;
-  try {
-    r = await fetch(MBTA + path, {referrerPolicy: 'no-referrer', signal: within(15000)});
-  } catch (e) { /* told below */ }
-  if (!r || !r.ok) throw new Told(r && r.status === 429 ? 'The MBTA is asking for a pause. Try again in a minute.' : 'The MBTA’s stop list could not be loaded. Check the phone’s internet and try again.');
-  return (await r.json()).data;
-}
-
-const kinds = ['train', 'train', 'train', 'bus', 'ferry'];
-function badge(r) {
-  const a = r.attributes;
-  if (a.type === 3) return a.short_name.slice(0, 4);
-  if (a.type === 2) return 'CR';
-  if (a.type === 4) return 'F';
-  if (r.id.startsWith('Green')) return 'GL';
-  return {Red: 'RL', Orange: 'OL', Blue: 'BL', Mattapan: 'M'}[r.id] || r.id.slice(0, 2).toUpperCase();
-}
-const shortName = d => d.replace(/ (Square|Station)$/, '').replace(/\/Tufts$/, '').slice(0, 14).trim();
-const group = r => r.attributes.type < 2 ? 'Subway' : r.attributes.type === 2 ? 'Commuter Rail' : r.attributes.type === 4 ? 'Ferry'
-  : r.attributes.short_name.startsWith('SL') ? 'Silver Line' : 'Bus';
-const routeName = r => {
-  const a = r.attributes;
-  return a.type === 3 ? `${a.short_name}: ${a.long_name}` : a.long_name;
+let editing = -1, picked = null;
+const shortName = d => {
+  const s = forScreen(d).replace(/ (Square|Station)$/, '').trim(), cut = s.slice(0, 14);
+  const words = s.length > 14 && s[14] !== ' ' ? cut.replace(/[ \-\/(]+[^ \-\/(]*$/, '') : cut;  // no half words
+  return (words.length > 3 ? words : cut).replace(/[ \-\/(]+$/, '');
+};
+const signs = {bus: ' bus'};
+const minutes = l => {
+  const soon = l.next.filter(m => m < 120);
+  return (soon.length ? soon.join(', ') + ' min' : `in ${Math.round(l.next[0] / 60)} hours`) + (l.live ? '' : ', from the timetable');
 };
 
-function options(select, items, chosen) {
-  select.replaceChildren(...items);
-  if (chosen != null) select.value = chosen;
-  if (select.selectedIndex < 0) select.selectedIndex = 0;
-}
-const pickOne = words => el('option', {value: '', textContent: words});
-const route = () => routes.find(r => r.id === $('route').value);
+// The screen's font has the letters of western Europe. Others lose their accents, or have to be written differently.
+const unknown = /[^\x20-\x7e\u00c0-\u00ff°–—…‘’“”·]/;
+const forScreen = s => [...s.normalize('NFC')].map(c => unknown.test(c) ? c.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : c).join('');
 
-async function loadStops(chosen) {
-  const r = route(), d = $('direction').value;
-  $('stop').disabled = true;
-  $('next').textContent = '';
-  if (!r || d === '') return options($('stop'), [pickOne(r ? 'Pick a direction first' : 'Pick a line first')]);
-  options($('stop'), [pickOne('Loading…')]);
-  const asked = r.id + d;
-  let list = await mbta(`/stops?filter%5Broute%5D=${encodeURIComponent(r.id)}&filter%5Bdirection_id%5D=${d}&fields%5Bstop%5D=name`);
-  if (!route() || asked !== route().id + $('direction').value) return;  // changed meanwhile
-  // Nobody can leave from the last stop of a train line.
-  if (r.attributes.type < 3 && list.length > 2) list = list.slice(0, -1);
-  options($('stop'), [pickOne('Pick a stop'), ...list.map(s => el('option', {value: s.id, textContent: s.attributes.name}))], chosen);
-  $('stop').disabled = false;
-  showNext();
+function stopView(details) {
+  $('stopSearch').hidden = details;
+  $('stopDetails').hidden = !details;
+  $('stopDone').textContent = details ? 'Done' : 'Find';
+  $('stopDone').disabled = false;
+  $('stopError').textContent = '';
 }
-
-function loadDirections(chosen) {
-  const r = route();
-  $('direction').disabled = !r;
-  options($('direction'), r ? [pickOne('Pick a direction'), ...r.attributes.direction_destinations.map((d, i) =>
-    el('option', {value: i, textContent: `To ${d} (${r.attributes.direction_names[i].toLowerCase()})`}))] : [pickOne('Pick a line first')], chosen);
+function searchView() {
+  stopView(false);
+  $('stopText').value = '';
+  $('choices').replaceChildren();
+  $('stopHelp').textContent = `The nearest to ${state.place.name} come first. For another city, change the place at the top of the page.`;
+}
+function detailsView(s) {
+  picked = s;
+  stopView(true);
+  $('pickedStop').textContent = s.name;
+  $('pickedLine').textContent = [s.line && s.kind === 'bus' ? 'Bus ' + s.line : s.line, s.to ? 'to ' + s.to : ''].filter(Boolean).join(' ');
+  $('dest').value = s.dest;
+  $('badgeText').value = s.badge;
 }
 
-// The MBTA lists stops that few trips use, so show what is coming before the choice is made.
-async function showNext() {
-  const r = route(), d = $('direction').value, stop = $('stop').value;
-  $('next').textContent = '';
-  if (!r || !stop) return;
-  $('next').textContent = 'Looking up the next departures…';
-  let words = '';
-  try {
-    const list = await mbta(`/predictions?filter%5Bstop%5D=${encodeURIComponent(stop)}&filter%5Broute%5D=${encodeURIComponent(r.id)}&filter%5Bdirection_id%5D=${d}&sort=departure_time&fields%5Bprediction%5D=departure_time,schedule_relationship`);
-    const minutes = list.filter(p => p.attributes.departure_time && !['SKIPPED', 'CANCELLED'].includes(p.attributes.schedule_relationship))
-      .map(p => Math.floor((new Date(p.attributes.departure_time) - Date.now()) / 60000)).filter(m => m >= 0).slice(0, 3);
-    words = minutes.length ? `Next: ${minutes.join(', ')} min` : 'No live departures right now. If that is a surprise, check that this is the right stop.';
-  } catch (e) { /* only a hint, so say nothing */ }
-  if ($('stop').value === stop && $('direction').value === d && route() === r) $('next').textContent = words;
-}
-$('stop').onchange = showNext;
-
-const stopTrouble = e => { $('stopError').textContent = e instanceof Told ? e.message : 'Something went wrong. Try again.'; };
-
-async function editStop(i) {
+function editStop(i) {
   editing = i;
   const s = state.stops[i];
   $('stopTitle').textContent = s ? 'Change this stop' : 'Add a stop';
-  $('stopError').textContent = '';
-  $('dest').value = s ? s.dest : '';
   $('walk').value = s && s.walk >= 0 ? s.walk : '';
   $('stopRemove').hidden = !s || state.stops.length <= 2;
-  $('stopDone').disabled = true;
-  ['route', 'direction', 'stop'].forEach(n => { options($(n), [pickOne('Loading…')]); $(n).disabled = true; });
+  if (s) detailsView({...s, to: s.dest}); else searchView();
   $('stopBox').showModal();
+}
+$('stopOther').onclick = () => { searchView(); $('stopText').focus(); };
+
+// Asks the reader, which may take some seconds, unless another question is asked or the box is closed meanwhile.
+let asked = 0;
+async function ask(path, body, then) {
+  const mine = ++asked;
+  $('stopError').textContent = '';
+  $('choices').replaceChildren();
+  $('stopHelp').textContent = 'Looking…';
+  $('stopDone').disabled = true;
   try {
-    routes = routes || await mbta('/routes?sort=sort_order&fields%5Broute%5D=short_name,long_name,type,direction_names,direction_destinations');
-    const groups = {};
-    for (const r of routes) (groups[group(r)] = groups[group(r)] || []).push(el('option', {value: r.id, textContent: routeName(r)}));
-    options($('route'), [pickOne('Pick a line'), ...['Subway', 'Silver Line', 'Bus', 'Commuter Rail', 'Ferry'].filter(g => groups[g])
-      .map(g => el('optgroup', {label: g}, ...groups[g]))], s && s.route);
-    $('route').disabled = false;
-    loadDirections(s && s.direction);
-    await loadStops(s && s.stop);
-    $('stopDone').disabled = false;
-  } catch (e) { stopTrouble(e); }
+    const answer = await reader(path, body);
+    if (mine !== asked || !$('stopBox').open) return;
+    $('stopHelp').textContent = '';
+    then(answer);
+  } catch (e) {
+    if (mine !== asked) return;
+    $('stopHelp').textContent = '';
+    $('stopError').textContent = e instanceof Told ? e.message : 'Something went wrong. Try again.';
+  }
+  $('stopDone').disabled = false;
 }
 
-$('route').onchange = () => { $('stopError').textContent = ''; $('dest').value = ''; loadDirections(); loadStops().catch(stopTrouble); };
-$('direction').onchange = () => {
-  $('stopError').textContent = '';
-  const d = $('direction').value;
-  $('dest').value = d === '' ? '' : shortName(route().attributes.direction_destinations[d]);
-  loadStops().catch(stopTrouble);
-};
+const findStops = text => ask('stops', {text, lat: state.place.lat, lon: state.place.lon}, ({stops}) => {
+  $('stopHelp').textContent = stops.length ? 'Which one?' : 'Nothing found. Try fewer words, or the name as it is on the sign.';
+  $('choices').replaceChildren(...stops.map(s => el('button', {type: 'button', className: 'wide choice', onclick: () => findLines(s)},
+    s.name, el('span', {className: 'small', textContent: s.area}))));
+});
+
+const findLines = stop => ask('lines', {stop: stop.id}, ({lines}) => {
+  $('stopHelp').textContent = lines.length ? `Which line, from ${stop.name}? These leave next. One that is missing may not run at this hour.`
+    : 'Nothing leaves from there in the coming hours. Search again and pick another one.';
+  $('choices').replaceChildren(...lines.map(l => el('button', {type: 'button', className: 'wide choice line', onclick: () => {
+    $('stopText').value = '';
+    detailsView({badge: forScreen(l.badge), kind: l.kind, dest: shortName((l.to || [''])[0]), route: l.route, stop: l.stop, name: l.name.slice(0, 60), direction: l.direction,
+                 line: l.line, mode: l.mode, whole: l.whole, live: l.live, to: (l.to || []).join(', ')});
+    $('dest').focus();
+  }}, el('span', {className: 'badge' + (signs[l.kind] || ''), textContent: l.badge}),
+    el('span', {className: 'grow'}, el('span', {className: 'to', textContent: 'To ' + (l.to || ['an unnamed place']).join(', ')}),
+      el('span', {className: 'small', textContent: [l.line === l.badge ? '' : l.line, l.name === stop.name ? '' : 'from ' + l.name].filter(Boolean).join(', ')}),
+      el('span', {className: 'small', textContent: minutes(l)})))));
+});
+
 $('stopBox').querySelector('form').onsubmit = e => {
-  const r = route();
-  if (!r || !$('stop').value) {  // still loading, or it could not be loaded
+  const no = (words, field) => { e.preventDefault(); $('stopError').textContent = words; field.focus(); };
+  if ($('stopDetails').hidden) {
     e.preventDefault();
-    $('stopError').textContent = 'Pick a stop first. If there are none to pick, choose the direction again.';
-    return;
+    const text = $('stopText').value.trim();
+    return text ? findStops(text) : no('Type a stop’s name first.', $('stopText'));
   }
-  const s = {badge: badge(r), kind: kinds[r.attributes.type], dest: $('dest').value.trim(), route: r.id, stop: $('stop').value,
-             name: $('stop').selectedOptions[0].textContent, direction: Number($('direction').value), walk: Number($('walk').value)};
+  const dest = $('dest').value.trim(), badge = $('badgeText').value.trim(), walk = $('walk').value.trim();
+  if (!dest) return no('Give it a name for the screen.', $('dest'));
+  if (!badge) return no('Give the line a short sign, such as its number.', $('badgeText'));
+  if (unknown.test(dest)) return no('The screen cannot show some of those letters. Please write the name with A to Z.', $('dest'));
+  if (unknown.test(badge)) return no('The screen cannot show some of those letters. Please write the sign with A to Z.', $('badgeText'));
+  if (!/^\d{1,2}$/.test(walk) || walk > 60) return no('Walking times must be from 0 to 60 minutes.', $('walk'));
+  const {to, ...s} = {...picked, dest, badge, walk: Number(walk)};
   const old = state.stops[editing];
   s.alerts = old && old.route === s.route ? old.alerts : true;
   if (editing < state.stops.length) state.stops[editing] = s; else state.stops.push(s);
@@ -423,7 +462,51 @@ $('stopBox').querySelector('form').onsubmit = e => {
 $('stopRemove').onclick = () => { state.stops.splice(editing, 1); $('stopBox').close(); show(); };
 $('addStop').onclick = () => editStop(state.stops.length);
 
-// ---- Calendars, tried out by the Picco ----
+// ---- The place for the weather, also looked up by the phone ----
+
+$('changePlace').onclick = () => {
+  $('town').value = $('placeError').textContent = '';
+  $('places').replaceChildren();
+  $('placeBox').showModal();
+};
+// Of several towns with one name, the best known comes first, and then those in the phone's own time zone.
+const zoneHere = Intl.DateTimeFormat().resolvedOptions().timeZone;
+$('placeBox').querySelector('form').onsubmit = async e => {
+  e.preventDefault();
+  const town = $('town').value.trim();
+  if (!town) return;
+  $('placeError').textContent = '';
+  $('places').replaceChildren();
+  $('placeFind').disabled = true;
+  $('placeFind').textContent = 'Looking…';
+  try {
+    const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=20&language=en&format=json&name=' + encodeURIComponent(town),
+                          {referrerPolicy: 'no-referrer', signal: within(15000)});
+    if (!r.ok) throw r;
+    // Towns only, not parks and airports. One with exactly the name that was typed comes before the others.
+    const typed = town.split(',')[0].trim().toLowerCase(), other = p => p.name.toLowerCase() !== typed;
+    const seen = new Set(), found = ((await r.json()).results || []).filter(p => /^PPL/.test(p.feature_code)).sort((a, b) => other(a) - other(b))
+      .map((p, i) => Object.assign(p, {best: !i})).sort((a, b) => other(a) - other(b) || b.best - a.best || (b.timezone === zoneHere) - (a.timezone === zoneHere)).map(p => ({
+      name: [...new Set([p.name, p.admin1, p.country].filter(Boolean))].join(', ').slice(0, 60), lat: Math.round(p.latitude * 100), lon: Math.round(p.longitude * 100),
+      zone: p.timezone, us: p.country_code === 'US'}))
+      .filter(p => p.zone && !seen.has(p.name) && seen.add(p.name)).slice(0, 8);
+    if (!found.length) $('placeError').textContent = 'Nothing found. Try the town’s full name or a postal code.';
+    $('places').replaceChildren(...found.map(p => el('button', {type: 'button', className: 'wide', textContent: p.name, onclick: () => {
+      const {us, ...place} = p;
+      state.place = place;
+      state.fahrenheit = us;
+      $('placeBox').close();
+      show();
+      $('changePlace').focus();
+    }})));
+  } catch (x) {
+    $('placeError').textContent = 'The place could not be looked up. Check the phone’s internet and try again.';
+  }
+  $('placeFind').disabled = false;
+  $('placeFind').textContent = 'Find';
+};
+
+// ---- Calendars, tried out by the reader ----
 
 function editCalendar(i) {
   editing = i;
@@ -432,7 +515,7 @@ function editCalendar(i) {
   $('label').value = c ? c.label : '';
   $('url').value = '';
   $('url').required = !c;
-  $('urlHelp').textContent = c ? 'Leave this empty to keep the link it has. The Picco does not show saved links.'
+  $('urlHelp').textContent = c ? 'Leave this empty to keep the link it has. The reader does not show saved links.'
     : 'The calendar’s public or subscription link. Anyone who has it can read that calendar.';
   $('calendarError').textContent = '';
   $('calendarDone').textContent = c ? 'Done' : 'Test and add';
@@ -451,7 +534,7 @@ $('calendarBox').querySelector('form').onsubmit = async e => {
     $('calendarDone').textContent = 'Testing…';
     $('calendarError').textContent = '';
     try {
-      const {events} = await picco('calendar', {url});
+      const {events} = await reader('calendar', {url});
       c = {label, url, found: events ? `Works: ${events} ${events === 1 ? 'event' : 'events'} in the next two weeks` : 'Works, but nothing in the next two weeks'};
     } catch (x) {
       $('calendarError').textContent = x.message;
@@ -478,22 +561,22 @@ $('save').onclick = async () => {
   $('save').disabled = true;
   $('save').textContent = 'Saving…';
   try {
-    await picco('save', {...state, calendars: state.calendars.map(c => c.url ? {label: c.label, url: c.url} : {label: c.label, keep: c.keep})});
-    end('Saved', 'The Picco is updating now and has closed this page. To change something else, hold its power button and press Up.');
+    await reader('save', {...state, calendars: state.calendars.map(c => c.url ? {label: c.label, url: c.url} : {label: c.label, keep: c.keep})});
+    end('Saved', 'The reader is updating now and has closed this page. To change something else, hold its power button and press Up.');
   } catch (e) {
     $('saveError').textContent = e.message;
   }
   $('save').disabled = false;
-  $('save').textContent = 'Save to Picco';
+  $('save').textContent = 'Save to reader';
 };
 
-// The Picco closes the page after five minutes without a sign of life, so tell it when something is touched.
+// The reader closes the page after five minutes without a sign of life, so tell it when something is touched.
 let told = Date.now();
 for (const kind of ['input', 'click', 'scroll', 'keydown'])
   addEventListener(kind, () => {
     if (!state || closed || Date.now() - told < 20000) return;
     told = Date.now();
-    picco('ping').catch(() => {});
+    reader('ping').catch(() => {});
   }, {passive: true, capture: true});
 
 code = /^#\d{4}$/.test(location.hash) ? location.hash.slice(1) : '';

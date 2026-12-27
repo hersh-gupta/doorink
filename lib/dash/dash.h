@@ -1,5 +1,5 @@
 #pragma once
-// The dashboard's data: reading the feeds, and deciding what to show. No Picco code in here.
+// The dashboard's data: reading the feeds, and deciding what to show. Nothing in here depends on the reader.
 #include <ctime>
 #include <functional>
 #include <memory>
@@ -15,11 +15,14 @@ namespace dash {
 struct LineConfig {
   std::string badge, kind;  // kind: "train", "bus" or "ferry"
   std::string dest;         // as shown: "Oak Grove"
-  std::string route, stop;  // MBTA ids
+  std::string route, stop;  // Transitous ids
   std::string name;         // the stop's name, for the phone page
   int direction = 0;
   int walkMinutes = 5;      // departures sooner than this are not shown
   bool alerts = true;       // off: no words and no trouble screen for this stop
+  std::string line, mode;   // the line's own name, "Orange Line", and its kind to Transitous, "SUBWAY"
+  bool whole = false;       // `stop` is a station with platforms of its own, or several stops with one name
+  bool live = true;         // it had live times when it was picked
 };
 
 struct Calendar {
@@ -27,12 +30,24 @@ struct Calendar {
   std::string url;    // private: anyone who has it can read the calendar. Never print it.
 };
 
+// Where the reader is: for the weather, the clock, and which stops to look among first. In hundredths of a degree, about a kilometer: no closer to anyone's home than that.
+struct Place {
+  std::string name = "Boston, Massachusetts";  // only for the phone page
+  int latitude = 4236, longitude = -7106;
+  std::string zone = "America/New_York";  // also the clock's
+  bool operator==(const Place&) const = default;
+};
+
 // Everything the phone page can change.
 struct Settings {
   Settings();  // the stops and times it starts out with, and no calendars
   // The first two are on the main screen. The third stands in when one of them is in trouble.
   std::vector<LineConfig> lines;
+  Place place;
+  bool fahrenheit = true, clock24 = false;
   std::vector<Calendar> calendars;
+  bool calendarOn = true;  // off: nothing is downloaded or shown, but the links stay saved
+  const std::vector<Calendar>& shownCalendars() const;
   // Which alerts get the words beside the clock, for the stops that want any. The trouble screen does not depend on these.
   bool alertTrouble = true, alertChanges = true, alertPlanned = true, alertAccess = false;
   // How often to fetch, in minutes. The countdowns still move every minute in between.
@@ -40,6 +55,7 @@ struct Settings {
   int nightStart = 22, nightEnd = 6;     // hours: black screen, low light
   int nightLight = 5, buttonLight = 30;  // percent; at night (0 is none), and after pressing Down
   int nightWarmth = 100;                 // percent, from white to amber, for both
+  bool switchOff = true;                 // the side switch turns it off
   bool mornings = true, evenings = false;  // use busyMinutes on weekdays, 7 to 10 AM and 4 to 7 PM
 };
 extern Settings settings;
@@ -50,11 +66,21 @@ std::string settingsJson(const Settings& s, bool links);
 // On false, `problem` says what is wrong in words for the person at the phone.
 bool readSettings(const std::string& json, Settings& out, std::string& problem);
 
+struct Departure {
+  Departure(time_t at, std::string trip = "") : at(at), trip(std::move(trip)) {}
+  time_t at;
+  std::string trip;  // its id
+  bool operator==(const Departure&) const = default;
+};
+
 struct Departures {
-  std::vector<time_t> times;          // in order
-  std::vector<std::string> canceled;  // trips the MBTA says will not stop here
-  bool scheduled = false;             // from the timetable, because no live times were available
+  std::vector<Departure> times;       // live, in order
+  std::vector<std::string> canceled;  // trips that will not stop here
+  std::vector<std::string> gone;      // trips that had a live time until they passed
   time_t fetched = 0;                 // 0: never
+  std::vector<Departure> timetable;   // in order
+  time_t timetableFetched = 0;        // only when it was asked for by itself
+  bool seenLive = false;              // there have been live times since it started
 };
 
 struct Alert {
@@ -89,12 +115,7 @@ struct Model {
   bool hasWifi = true;  // a network has been set up
 };
 
-// Each returns false, leaving the result alone, when the text is not a valid answer.
-bool parsePredictions(const std::string& json, Departures& out);
-// Timetable times, leaving out the trips in out.canceled.
-bool parseSchedules(const std::string& json, Departures& out);
-// The alerts in force now. With daysAhead, only those that are not yet, but will be before that many midnights.
-bool parseAlerts(const std::string& json, time_t now, std::vector<Alert>& out, int daysAhead = 0);
+// False, leaving the result alone, when the text is not a valid answer.
 bool parseWeather(const std::string& json, Weather& out);
 time_t parseTime(const char* iso);  // "2026-12-25T14:44:12-05:00"; 0 when it is not one
 
@@ -120,15 +141,20 @@ const cal::Occurrence* nextEvent(const Model& m);
 const cal::Occurrence* firstEventOn(const Model& m, int daysAhead);
 std::string eventTime(const cal::Occurrence& e);  // "3:30" or "All day"
 
-std::string predictionsUrl(const LineConfig& l);
-std::string schedulesUrl(const LineConfig& l, time_t now);
-std::string alertsUrl();
-std::string plannedUrl();
-std::string accessUrl();
 std::string weatherUrl();
+// The clock's rule for a time zone's name, such as "EST5EDT,M3.2.0,M11.1.0" for America/New_York. Null: no such zone.
+const char* clockRule(const std::string& zone);
 
-// Minutes to the departures that can still be reached on foot. Empty when the data is too old to trust.
-std::vector<int> minutesToGo(const Model& m, int line);
+// Buses, ferries and regional trains often run without a live time until they set off, so the timetable fills the gaps
+// between the live ones. A subway's or tram's live times are complete as far as they go, so its timetable starts after.
+bool fillsGaps(const LineConfig& l);
+struct ToGo {
+  int minutes;
+  bool scheduled;  // from the timetable
+  operator int() const { return minutes; }
+};
+// The departures that can still be reached on foot. Empty when the data is too old to trust.
+std::vector<ToGo> minutesToGo(const Model& m, int line);
 bool isNight(time_t now);
 
 // The light that the Down button turns on, and that never stays on by itself. Times are millis(), which wraps around.
@@ -148,6 +174,8 @@ struct LightButton {
 // How bright the light should be now, in percent.
 int lightPercent(bool night, const LightButton& button);
 int transitInterval(time_t now);  // minutes
+// Minutes to wait after this many failures in a row: 1, 2, 4, 8, 16, but never longer than the usual interval.
+int retryMinutes(int failures, int usual);
 // The line whose trouble takes over the screen, or -1.
 int troubleLine(const Model& m, const Alert** alert = nullptr);
 std::string alertTitle(const Alert& a, const LineConfig& l);
@@ -170,7 +198,7 @@ struct Status {
   std::string wifi, updated;
 };
 void drawStatus(Canvas& c, const Status& s);
-// How to join the Picco's own setup network: a QR code, and the same in words.
+// How to join the reader's own setup network: a QR code, and the same in words.
 void drawSetup(Canvas& c, const std::string& network, const std::string& password, const std::string& message);
 // Where to find the phone page: a QR code that opens it, and the same in words.
 void drawPhone(Canvas& c, const std::string& address, const std::string& code);

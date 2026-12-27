@@ -1,7 +1,7 @@
 #include <algorithm>
 #include <cstdio>
 
-#include "dash.h"
+#include "util.h"
 
 extern "C" {
 #include <qrcode.h>
@@ -14,16 +14,6 @@ constexpr const char* kDays[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Th
 constexpr const char* kMonths[] = {"January", "February", "March",     "April",   "May",      "June",
                                    "July",    "August",   "September", "October", "November", "December"};
 
-struct tm local(time_t t) {
-  struct tm r{};
-#ifdef _WIN32
-  localtime_s(&r, &t);
-#else
-  localtime_r(&t, &r);
-#endif
-  return r;
-}
-
 std::string degrees(int v) { return std::to_string(v) + "°"; }
 
 bool fresh(const Model& m) {
@@ -33,7 +23,7 @@ bool fresh(const Model& m) {
 // The forecast for the day `ahead` days from now, or null.
 const Day* dayAhead(const Model& m, int ahead) {
   if (!m.now) return nullptr;
-  struct tm want = local(m.now);
+  struct tm want = localTime(m.now);
   want.tm_hour = 12, want.tm_min = want.tm_sec = 0, want.tm_isdst = -1;
   want.tm_mday += ahead;
   const time_t noon = mktime(&want);
@@ -47,9 +37,18 @@ void badge(Canvas& c, const LineConfig& l, int x, int y, int w, int h, const Fon
   c.textCenter(Canvas::fit({&f, &B48, &B42, &B34, &T28}, l.badge, w - 16), x + w / 2, y + h / 2, l.badge, !black);
 }
 
-void bigMinutes(Canvas& c, const std::vector<int>& mins, const Font& f, const Font& small, int right, int cy, int maxW) {
+// Returns the number's left edge.
+int bigMinutes(Canvas& c, const std::vector<ToGo>& mins, const Font& f, const Font& small, int right, int cy, int maxW) {
   const std::string s = mins.empty() ? "–" : mins[0] > 99 ? "99+" : std::to_string(mins[0]);
-  c.textRight(Canvas::fit({&f, &small}, s, maxW, -4), right, cy, s, true, -4);
+  const Font& fits = Canvas::fit({&f, &small}, s, maxW, -4);
+  c.textRight(fits, right, cy, s, true, -4);
+  return right - Canvas::width(fits, s, -4);
+}
+
+// Where a line goes: smaller before it is cut short.
+void destination(Canvas& c, const std::string& name, int x, int cy, int room) {
+  const Font& f = Canvas::fit({&B34, &T28}, name, room);
+  c.text(f, x, cy, Canvas::ellipsize(f, name, room));
 }
 
 // A small battery with its percentage, ending at `right`. While plugged in it shows a bolt instead of the level.
@@ -135,7 +134,7 @@ Note note(const Model& m) {
       if (!l.alerts) continue;
       for (const Alert& a : m.planned)
         if (settings.alertPlanned && a.start > m.now && planned(a, i))
-          turns.push_back({l.badge + " " + std::string(kDays[local(a.start).tm_wday]).substr(0, 3) + ": " + alertTitle(a, l), alertDetail(a)});
+          turns.push_back({l.badge + " " + std::string(kDays[localTime(a.start).tm_wday]).substr(0, 3) + ": " + alertTitle(a, l), alertDetail(a)});
       for (const Alert& a : m.access)
         if (settings.alertAccess && a.stops & 1 << i) turns.push_back({l.badge + ": " + alertTitle(a, l), alertDetail(a)});
     }
@@ -146,7 +145,7 @@ Note note(const Model& m) {
     const std::string when = e->allDay() ? (today ? "Today" : "Tomorrow") : (today ? "" : "Tomorrow ") + eventTime(*e);
     return {when + ", " + label(m, *e), title(*e)};
   }
-  const struct tm t = local(m.now);
+  const struct tm t = localTime(m.now);
   return {kDays[t.tm_wday], std::string(kMonths[t.tm_mon]) + " " + std::to_string(t.tm_mday)};
 }
 
@@ -154,13 +153,13 @@ void transitRow(Canvas& c, const Model& m, int line, int top) {
   const LineConfig& l = settings.lines[line];
   const int cy = top + 71;
   badge(c, l, 28, top + 18, 100, 64, B42);
-  c.text(B34, 28, top + 107, Canvas::ellipsize(B34, l.dest, 184));
-  const std::vector<int> mins = minutesToGo(m, line);
-  bigMinutes(c, mins, N162, N92, 408, cy, 210);
+  const std::vector<ToGo> mins = minutesToGo(m, line);
+  const int left = bigMinutes(c, mins, N162, N92, 408, cy, 210);
+  destination(c, l.dest, 28, top + 107, std::max(184, left - 28 - 18));
   if (mins.empty()) return;
-  c.text(T28, 428, top + 33, m.lines[line].scheduled ? "sched" : "min");
+  c.text(T28, 428, top + 33, mins[0].scheduled ? "sched" : "min");
   if (mins.size() < 2 || mins[1] > 99) return;
-  c.text(T28, 428, top + 64, "then");
+  c.text(T28, 428, top + 64, mins[1].scheduled && !mins[0].scheduled ? "sched" : "then");
   c.text(B48, 428, top + 103, std::to_string(mins[1]));
 }
 
@@ -202,7 +201,7 @@ void drawMain(Canvas& c, const Model& m) {
     if (i) c.rect(x, 296, 2, 82);
     const Day* d = ok ? dayAhead(m, i + 1) : nullptr;
     if (!d) continue;
-    const std::string name = std::string(kDays[local(d->date + 43200).tm_wday]).substr(0, 3), high = degrees(d->high);
+    const std::string name = std::string(kDays[localTime(d->date + 43200).tm_wday]).substr(0, 3), high = degrees(d->high);
     const int bare = Canvas::width(B34, name) + 56 + Canvas::width(N54, high, -1), gap = bare > 230 ? 3 : 9;
     const int used = bare + 2 * gap;
     int at = x + (w - used) / 2 + 1;
@@ -239,9 +238,9 @@ void drawTrouble(Canvas& c, const Model& m) {
     const LineConfig& l = settings.lines[i];
     if (x) c.rect(398, 190, 4, 180);
     badge(c, l, x + 28, 222, 100, 68, B42);
-    c.text(B34, x + 28, 335, Canvas::ellipsize(B34, l.dest, 250));
-    const std::vector<int> mins = minutesToGo(m, i);
-    if (!mins.empty()) c.textRight(T28, x + 372, 335, m.lines[i].scheduled ? "sched" : "min");
+    destination(c, l.dest, x + 28, 335, 250);
+    const std::vector<ToGo> mins = minutesToGo(m, i);
+    if (!mins.empty()) c.textRight(T28, x + 372, 335, mins[0].scheduled ? "sched" : "min");
     bigMinutes(c, mins, N132, N92, x + 372, 256, 228);
     x = 400;
   }
@@ -259,7 +258,7 @@ void drawNight(Canvas& c, const Model& m) {
   c.clear();
   c.textCenter(N268, 400, 160, clockText(m.now), true, -9);  // night is only known once the clock is set
   batteryMark(c, m, 530, 350);
-  const int ahead = local(m.now).tm_hour < 12 ? 0 : 1;  // after midnight the day ahead is today
+  const int ahead = localTime(m.now).tm_hour < 12 ? 0 : 1;  // after midnight the day ahead is today
   const Day* d = m.now - m.weather.fetched < 6 * 3600 ? dayAhead(m, ahead) : nullptr;
   if (d) {
     c.icon(weatherIcon(d->code, true), 94, 36, 382);
@@ -273,16 +272,14 @@ void drawNight(Canvas& c, const Model& m) {
     c.textRight(f, 764, 408, Canvas::ellipsize(f, title(*e), 330));
     return;
   }
-  const struct tm t = local(m.now);
+  const struct tm t = localTime(m.now);
   c.textRight(T34, 764, 350, kDays[t.tm_wday]);
   c.textRight(B48, 764, 408, std::string(kMonths[t.tm_mon]).substr(0, 3) + " " + std::to_string(t.tm_mday));
 }
 
 std::string clockText(time_t t) {
-  const struct tm l = local(t);
-  char b[8];
-  snprintf(b, sizeof b, "%d:%02d", (l.tm_hour + 11) % 12 + 1, l.tm_min);
-  return b;
+  const struct tm l = localTime(t);
+  return clockFace(l.tm_hour, l.tm_min);
 }
 
 void drawCalendar(Canvas& c, const Model& m) {
@@ -328,7 +325,7 @@ void drawCalendar(Canvas& c, const Model& m) {
   c.rect(0, 396, 800, 84);
   if (m.now) c.text(N68, 24, 438, clockText(m.now), false, -2);
   if (m.calendarsFetched) c.text(T28, 230, 438, "Updated " + (wallTime(m.calendarsFetched) / 86400 == today ? clockText(m.calendarsFetched)
-                                                                        : std::string(kDays[local(m.calendarsFetched).tm_wday])), false);
+                                                                        : std::string(kDays[localTime(m.calendarsFetched).tm_wday])), false);
   batteryMark(c, m, 776, 438, false);
 }
 
@@ -336,6 +333,7 @@ void drawStatus(Canvas& c, const Status& s) {
   c.clear();
   c.rect(0, 0, 800, 90);
   c.text(B48, 28, 46, "Doorink", false);
+  c.textRight(T34, 772, 46, DOORINK_STAGE " " DOORINK_VERSION, false);
   int y = 135;
   const auto row = [&](const char* name, const std::string& value) {
     c.text(T34, 28, y, name);

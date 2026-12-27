@@ -2,7 +2,7 @@
 #include <cstdio>
 
 #include "IcsParser.h"
-#include "dash.h"
+#include "util.h"
 
 namespace dash {
 namespace {
@@ -108,9 +108,7 @@ const cal::Occurrence* nextEvent(const Model& m) {
 std::string eventTime(const cal::Occurrence& e) {
   if (e.allDay()) return "All day";
   const int s = cal::secondOfDay(e.start);
-  char b[8];
-  snprintf(b, sizeof b, "%d:%02d", (s / 3600 + 11) % 12 + 1, s / 60 % 60);
-  return b;
+  return clockFace(s / 3600, s / 60 % 60);
 }
 
 }  // namespace dash

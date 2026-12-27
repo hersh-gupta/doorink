@@ -2,7 +2,8 @@
 
 #include <algorithm>
 
-#include "dash.h"
+#include "mbta.h"
+#include "util.h"
 
 namespace dash {
 namespace {
@@ -17,12 +18,14 @@ std::string text(JsonVariantConst v, size_t most) {
   return s.size() <= most ? s : "";
 }
 
-// These go into web addresses, so nothing but what the MBTA uses.
+// Exactly as it was given, or empty. Agencies put almost anything in their ids, so web addresses get them encoded.
 std::string id(JsonVariantConst v) {
-  const std::string s = text(v, 40);
-  for (const char ch : s)
-    if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '-' || ch == '_')) return "";
-  return s;
+  const std::string s = v | "";
+  return s == text(v, kMaxId) ? s : "";
+}
+
+size_t letters(const std::string& s) {
+  return std::count_if(s.begin(), s.end(), [](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; });
 }
 
 bool number(JsonVariantConst v, int low, int high, int& out) {
@@ -38,9 +41,14 @@ std::string site(const std::string& url) { return url.substr(8, url.find('/', 8)
 Settings settings;
 
 Settings::Settings()
-    : lines{{"OL", "train", "Oak Grove", "Orange", "place-bbsta", "Back Bay", 1, 5},
-            {"1", "bus", "Harvard", "1", "93", "Massachusetts Ave @ Newbury St", 0, 4},
-            {"GL", "train", "Medford", "Green-E", "place-prmnl", "Prudential", 1, 7}} {}
+    : lines{{"OL", "train", "Oak Grove", "us-ma-MBTA_Orange", "us-ma-MBTA_place-bbsta", "Back Bay", 1, 5, true, "Orange Line", "SUBWAY", true},
+            {"1", "bus", "Harvard", "us-ma-MBTA_1", "us-ma-MBTA_93", "Massachusetts Ave @ Newbury St", 0, 4, true, "1", "BUS"},
+            {"GL", "train", "Medford", "us-ma-MBTA_Green-E", "us-ma-MBTA_place-prmnl", "Prudential", 1, 7, true, "Green Line E", "TRAM", true}} {}
+
+const std::vector<Calendar>& Settings::shownCalendars() const {
+  static const std::vector<Calendar> none;
+  return calendarOn ? calendars : none;
+}
 
 std::string settingsJson(const Settings& s, bool links) {
   JsonDocument doc;
@@ -49,6 +57,7 @@ std::string settingsJson(const Settings& s, bool links) {
     const JsonObject o = stops.add<JsonObject>();
     o["badge"] = l.badge, o["kind"] = l.kind, o["dest"] = l.dest, o["route"] = l.route, o["stop"] = l.stop, o["name"] = l.name;
     o["direction"] = l.direction, o["walk"] = l.walkMinutes, o["alerts"] = l.alerts;
+    o["line"] = l.line, o["mode"] = l.mode, o["whole"] = l.whole, o["live"] = l.live;
   }
   const JsonArray calendars = doc["calendars"].to<JsonArray>();
   for (size_t i = 0; i < s.calendars.size(); i++) {
@@ -64,6 +73,10 @@ std::string settingsJson(const Settings& s, bool links) {
   u["mornings"] = s.mornings, u["evenings"] = s.evenings;
   const JsonObject n = doc["night"].to<JsonObject>();
   n["start"] = s.nightStart, n["end"] = s.nightEnd, n["light"] = s.nightLight, n["button"] = s.buttonLight, n["warmth"] = s.nightWarmth;
+  const JsonObject p = doc["place"].to<JsonObject>();
+  p["name"] = s.place.name, p["lat"] = s.place.latitude, p["lon"] = s.place.longitude, p["zone"] = s.place.zone;
+  doc["fahrenheit"] = s.fahrenheit, doc["clock24"] = s.clock24;
+  doc["calendarOn"] = s.calendarOn, doc["switchOff"] = s.switchOff;
   std::string json;
   serializeJson(doc, json);
   return json;
@@ -78,15 +91,20 @@ bool readSettings(const std::string& json, Settings& out, std::string& problem) 
   s.lines.clear();
   for (JsonObjectConst o : doc["stops"].as<JsonArrayConst>()) {
     LineConfig l;
-    l.badge = text(o["badge"], 4), l.kind = text(o["kind"], 5), l.dest = text(o["dest"], 28), l.name = text(o["name"], 80);
+    l.badge = text(o["badge"], 8), l.kind = text(o["kind"], 5), l.dest = text(o["dest"], 28), l.name = text(o["name"], 200);
     l.route = id(o["route"]), l.stop = id(o["stop"]);
-    if (l.badge.empty() || l.route.empty() || l.stop.empty() || l.name.empty() || !number(o["direction"], 0, 1, l.direction) ||
+    l.line = text(o["line"], kMaxId), l.mode = text(o["mode"], 24), l.whole = o["whole"] | false, l.live = o["live"] | true;
+#if DOORINK_MBTA
+    if (l.mode.empty()) fromOldSettings(l);
+#endif
+    for (const char ch : l.mode)
+      if (!((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_')) l.mode.clear();
+    if (l.badge.empty() || letters(l.badge) > 4 || l.mode.empty() || l.route.empty() || l.stop.empty() || l.name.empty() || !number(o["direction"], 0, 1, l.direction) ||
         (l.kind != "train" && l.kind != "bus" && l.kind != "ferry"))
       return fail("One of the stops could not be read. Please pick it again.");
     if (l.dest.empty()) return fail("Every stop needs a short name of up to 14 letters.");
     if (!number(o["walk"], 0, 60, l.walkMinutes)) return fail("Walking times must be from 0 to 60 minutes.");
-    // Settings saved before this choice existed: on, except for the Green Line.
-    l.alerts = o["alerts"] | (l.route.compare(0, 6, "Green-") != 0);
+    l.alerts = o["alerts"] | true;
     s.lines.push_back(l);
   }
   if (s.lines.size() < static_cast<size_t>(kMinLines) || s.lines.size() > static_cast<size_t>(kMaxLines)) return fail("Keep two or three stops.");
@@ -105,6 +123,9 @@ bool readSettings(const std::string& json, Settings& out, std::string& problem) 
     s.calendars.push_back(c);
   }
   if (s.calendars.size() > static_cast<size_t>(kMaxCalendars)) return fail("There is room for four calendars.");
+  s.calendarOn = doc["calendarOn"] | true;  // settings saved before these choices existed have them on
+  s.switchOff = doc["switchOff"] | true;
+  s.fahrenheit = doc["fahrenheit"] | true, s.clock24 = doc["clock24"] | false;
   const JsonObjectConst a = doc["alerts"], u = doc["updates"];
   s.alertTrouble = a["trouble"] | s.alertTrouble, s.alertChanges = a["changes"] | s.alertChanges;
   s.alertPlanned = a["planned"] | s.alertPlanned, s.alertAccess = a["access"] | s.alertAccess;
@@ -119,6 +140,12 @@ bool readSettings(const std::string& json, Settings& out, std::string& problem) 
         !number(n["warmth"], 0, 100, s.nightWarmth))
       return fail("One of the night settings is out of range.");
     if (s.nightStart == s.nightEnd) return fail("The night must start and end at different hours.");
+  }
+  // Settings saved before the place could be chosen keep the one it was then, Boston.
+  if (const JsonObjectConst p = doc["place"]; !doc["place"].isNull()) {
+    s.place.name = text(p["name"], 200), s.place.zone = p["zone"] | "America/New_York";
+    if (s.place.name.empty() || !clockRule(s.place.zone) || !number(p["lat"], -9000, 9000, s.place.latitude) || !number(p["lon"], -18000, 18000, s.place.longitude))
+      return fail("The place could not be read. Please pick it again.");
   }
   out = s;
   return true;

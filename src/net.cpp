@@ -6,12 +6,19 @@
 #include <esp_http_client.h>
 #include <esp_sntp.h>
 
-#include "config.h"
-
 namespace net {
 namespace {
 esp_http_client_handle_t client = nullptr;
-constexpr size_t kMaxBody = 256 * 1024;
+constexpr size_t kMaxBody = 256 * 1024, kMaxPieces = 4 * 1024 * 1024;
+int requests = 0;
+std::string firstProblem;
+
+void note(const char* what, int code) {
+  if (!firstProblem.empty()) return;
+  char text[40];
+  snprintf(text, sizeof text, "request %d: %s %d", requests, what, code);
+  firstProblem = text;
+}
 
 // Where the network was last time. Skips the scan, so the radio is on for less time.
 uint8_t knownBssid[6];
@@ -26,16 +33,31 @@ bool waitJoined(uint32_t ms) {
   return false;
 }
 
+// Outlives the connection, which is kept between requests to the same site.
+struct Sink {
+  const Piece* piece = nullptr;
+  size_t total = 0;
+  uint32_t start = 0;
+} sink;
+
 esp_err_t onEvent(esp_http_client_event_t* e) {
   if (e->event_id != HTTP_EVENT_ON_DATA) return ESP_OK;
-  auto& body = *static_cast<std::string*>(e->user_data);
-  if (body.size() + e->data_len > kMaxBody) return ESP_FAIL;
-  body.append(static_cast<const char*>(e->data), e->data_len);
+  sink.total += e->data_len;
+  if (sink.total > kMaxPieces || millis() - sink.start > 30000) return ESP_FAIL;  // too big or too slow: give up
+  (*sink.piece)(static_cast<const char*>(e->data), e->data_len);
   return ESP_OK;
 }
 }  // namespace
 
 bool join(const std::string& network, const std::string& password) {
+  requests = 0;
+  firstProblem.clear();
+  static int reason = 0;  // why the network turned it away, in the Wi-Fi driver's numbers
+  static bool listening = false;
+  if (!listening)
+    WiFi.onEvent([](arduino_event_id_t, arduino_event_info_t info) { reason = info.wifi_sta_disconnected.reason; }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+  listening = true;
+  reason = 0;
   WiFi.persistent(false);
   WiFi.setAutoReconnect(false);
   WiFi.mode(WIFI_STA);
@@ -47,11 +69,16 @@ bool join(const std::string& network, const std::string& password) {
     delay(100);
   }
   WiFi.begin(network.c_str(), password.c_str());
-  if (!waitJoined(15000)) return false;
+  if (!waitJoined(15000)) {
+    note("Wi-Fi", reason);
+    return false;
+  }
   memcpy(knownBssid, WiFi.BSSID(), sizeof knownBssid);
   knownChannel = WiFi.channel();
   return true;
 }
+
+std::string problem() { return firstProblem; }
 
 std::string address() { return WiFi.localIP().toString().c_str(); }
 
@@ -65,7 +92,8 @@ void off() {
 
 bool syncClock() {
   sntp_set_sync_status(SNTP_SYNC_STATUS_RESET);
-  configTzTime(dash::kTimeZone, "pool.ntp.org", "time.nist.gov");
+  const std::string zone = getenv("TZ") ? getenv("TZ") : "UTC0";
+  configTzTime(zone.c_str(), "pool.ntp.org", "time.nist.gov");
   bool ok = false;
   for (int i = 0; i < 80 && !ok; i++) {
     delay(100);
@@ -77,16 +105,19 @@ bool syncClock() {
 
 bool get(const std::string& url, std::string& body) {
   body.clear();
-  static std::string sink;  // outlives the connection, which is kept between requests to the same site
+  return get(url, [&](const char* data, size_t n) { if (body.size() <= kMaxBody) body.append(data, n); }) && body.size() <= kMaxBody;
+}
+
+bool get(const std::string& url, const Piece& piece, const char* agent) {
+  requests++;
   if (!client) {
     esp_http_client_config_t c = {};
     c.url = url.c_str();
     c.crt_bundle_attach = esp_crt_bundle_attach;
     c.timeout_ms = 10000;
     c.event_handler = onEvent;
-    c.user_data = &sink;
-    c.user_agent = "doorink";
-    c.buffer_size = 2048;
+    c.user_agent = agent;
+    c.buffer_size = 4096;
     c.buffer_size_tx = 1024;
     c.keep_alive_enable = true;
     client = esp_http_client_init(&c);
@@ -94,17 +125,17 @@ bool get(const std::string& url, std::string& body) {
   } else if (esp_http_client_set_url(client, url.c_str()) != ESP_OK) {
     return false;
   }
-  sink.clear();
+  esp_http_client_set_header(client, "User-Agent", agent);
+  sink = {&piece, 0, static_cast<uint32_t>(millis())};
   const esp_err_t err = esp_http_client_perform(client);
   const int status = esp_http_client_get_status_code(client);
   const bool ok = err == ESP_OK && status == 200 && esp_http_client_is_complete_data_received(client);
-  Serial.printf("[net] %d, %u bytes%s%s\n", status, static_cast<unsigned>(sink.size()), ok ? "" : ", ", ok ? "" : esp_err_to_name(err));
-  if (!ok) closeConnection();
-  body.swap(sink);
+  Serial.printf("[net] %d, %u bytes%s%s\n", status, static_cast<unsigned>(sink.total), ok ? "" : ", ", ok ? "" : esp_err_to_name(err));
+  if (!ok) note(err == ESP_OK ? "answer" : "error", err == ESP_OK ? status : err), closeConnection();
   return ok;
 }
 
-Fetched stream(const std::string& url, std::string& version, const std::function<void(const char*, size_t)>& piece) {
+Fetched stream(const std::string& url, std::string& version, const Piece& piece) {
   std::string label;
   esp_http_client_config_t c = {};
   c.url = url.c_str();

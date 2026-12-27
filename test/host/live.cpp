@@ -1,67 +1,94 @@
-// "live urls" prints the addresses the Picco asks for; "live draw" reads the answers and draws the screen.
+// Asks the real services as the reader does, and draws the screen to build/live.pbm. "live settings.json" uses those
+// settings, in the form the phone page saves; without them it uses the first ones. Calendars in them are read too.
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <fstream>
 #include <iterator>
 
-#include "../../lib/dash/dash.h"
+#include "../../lib/dash/mbta.h"
+#include "../../lib/dash/transit.h"
+#include "ask.h"
 using namespace dash;
-static std::string file(const std::string& n) {
-  std::ifstream f("build/live_" + n, std::ios::binary);
-  return {std::istreambuf_iterator<char>(f), {}};
+
+static std::string all(const std::string& url) {
+  std::string body;
+  return ask(url, [&](const char* data, size_t n) { body.append(data, n); }) ? body : "";
 }
+
 int main(int argc, char** argv) {
+  if (argc > 1) {
+    std::ifstream f(argv[1], std::ios::binary);
+    std::string why;
+    if (!readSettings({std::istreambuf_iterator<char>(f), {}}, settings, why)) return printf("%s\n", why.c_str()), 1;
+  }
+  const std::string rule = clockRule(settings.place.zone);
 #ifdef _WIN32
-  _putenv("TZ=EST5EDT"); _tzset();
+  _putenv(("TZ=" + rule.substr(0, rule.find(','))).c_str()), _tzset();  // right in winter; Windows knows only American rules
 #else
-  setenv("TZ", kTimeZone, 1); tzset();
+  setenv("TZ", rule.c_str(), 1), tzset();
 #endif
+  bool good = true;
   Model m;
   m.now = time(nullptr);
-  if (argc > 1 && !strcmp(argv[1], "urls")) {
-    printf("alerts %s\nweather %s\n", alertsUrl().c_str(), weatherUrl().c_str());
-    for (int i = 0; i < (int)settings.lines.size(); i++)
-      printf("p%d %s\ns%d %s\n", i, predictionsUrl(settings.lines[i]).c_str(), i, schedulesUrl(settings.lines[i], m.now).c_str());
-    return 0;
+  m.weather.fetched = parseWeather(all(weatherUrl()), m.weather) ? m.now : 0;
+  printf("%s, %s: %s, weather %s\n", settings.place.name.c_str(), settings.place.zone.c_str(), clockText(m.now).c_str(),
+         m.weather.fetched ? (std::to_string(m.weather.temp) + "°").c_str() : "BAD");
+  good = good && m.weather.fetched;
+  for (int i = 0; i < static_cast<int>(settings.lines.size()); i++) {
+    const LineConfig& l = settings.lines[i];
+    Asking asking;
+    Departures d;
+    Notes notes;
+    bool ok = false;
+    size_t bytes = 0;
+    int asked = 0;
+    for (; asked < 3;) {
+      asked++;
+      DepartureReader r(l, i, m.now);
+      ok = ask(departuresUrl(l, asking), [&](const char* data, size_t n) { r.feed(data, n), bytes += n; }) && r.finish(d, notes);
+      if (!ok || !r.askAgain(asking)) break;
+    }
+    good = good && ok;
+    d.fetched = m.alertsFetched = m.noticesFetched = m.now;
+    m.lines[i] = d;
+    mergeAlerts(m.alerts, i, notes.now), mergeAlerts(m.planned, i, notes.planned), mergeAlerts(m.access, i, notes.access);
+    const auto minutes = [&] {
+      std::string s;
+      const std::vector<ToGo> list = minutesToGo(m, i);
+      for (size_t k = 0; k < std::min<size_t>(list.size(), 8); k++) s += " " + std::to_string(list[k].minutes) + (list[k].scheduled ? "s" : "");
+      return s;
+    };
+    printf("  %s to %s at %s: %s, asked %d times, %zu KB, %zu live, %zu timetable, %zu canceled:%s\n", l.badge.c_str(), l.dest.c_str(),
+           l.name.c_str(), ok ? "ok" : "BAD", asked, bytes / 1024, d.times.size(), d.timetable.size(), d.canceled.size(), minutes().c_str());
+#if DOORINK_MBTA
+    if (fromMbta(l)) {
+      Departures own;
+      const bool answered = parsePredictions(all(predictionsUrl(l)), own);
+      if (fillsGaps(l) || own.times.empty()) parseSchedules(all(schedulesUrl(l, m.now)), own);
+      own.fetched = m.now;
+      std::swap(m.lines[i], own);
+      printf("     the MBTA itself, %s:%s\n", answered ? "ok" : "BAD", minutes().c_str());
+      std::swap(m.lines[i], own);
+    }
+#endif
   }
-  m.alertsFetched = parseAlerts(file("alerts"), m.now, m.alerts) ? m.now : 0;
-  m.weather.fetched = parseWeather(file("weather"), m.weather) ? m.now : 0;
-  printf("alerts %s, weather %s\n", m.alertsFetched ? "ok" : "BAD", m.weather.fetched ? "ok" : "BAD");
-  for (int i = 0; i < (int)settings.lines.size(); i++) {
-    Departures& d = m.lines[i];
-    const bool ok = parsePredictions(file("p" + std::to_string(i)), d);
-    d.fetched = m.now;
-    const size_t live = d.times.size(), canceled = d.canceled.size();
-    bool timetable = true;
-    if (minutesToGo(m, i).empty()) timetable = parseSchedules(file("s" + std::to_string(i)), d);
-    printf("%s %s: %zu live, %zu canceled%s, minutes:", settings.lines[i].badge.c_str(), ok && timetable ? "ok" : "BAD", live, canceled, d.scheduled ? ", timetable" : "");
-    for (int n : minutesToGo(m, i)) printf(" %d", n);
-    puts("");
-  }
-  for (const Alert& a : m.alerts) printf("alert %s %d lines %d stops %d: %s\n", a.effect.c_str(), a.severity, a.lines, a.stops, alertDetail(a).c_str());
-  std::ofstream dump("build/live_events.txt");
-  for (int i = 2; i < argc; i++) {
-    m.calendars.push_back({argv[i], ""});
-    CalendarReader r(m.now, i - 2);
-    const std::string ics = file("cal" + std::to_string(i - 2));
-    for (size_t at = 0; at < ics.size(); at += 4096) r.feed(ics.data() + at, std::min<size_t>(4096, ics.size() - at));
-    const bool ok = r.finish(m.events);
-    printf("calendar %s %s: %s\n", argv[i], ok ? "ok" : "BAD", r.report().c_str());
+  for (const auto& [what, list] : {std::pair{"now", &m.alerts}, {"planned", &m.planned}, {"access", &m.access}})
+    for (const Alert& a : *list) printf("  %s: %s %d lines %d stops %d: %s\n", what, a.effect.c_str(), a.severity, a.lines, a.stops, alertDetail(a).c_str());
+  m.calendars = settings.shownCalendars();
+  for (size_t i = 0; i < m.calendars.size(); i++) {
+    CalendarReader r(m.now, i);
+    const bool ok = ask(m.calendars[i].url, [&](const char* data, size_t n) { r.feed(data, n); }) && r.finish(m.events);
+    printf("  calendar %zu %s: %s\n", i + 1, ok ? "ok" : "BAD", r.report().c_str());
     m.calendarsFetched = m.now;
   }
-  for (const auto& e : m.events)
-    dump << m.calendars[e.calendar].label << '\t' << e.start << '\t' << e.end << '\t' << e.allDay() << '\t' << e.title << '\n';
   static uint8_t fb[Canvas::BYTES];
   Canvas c(fb);
   const Screen s = screenFor(m);
-  if (s == Screen::Main) drawMain(c, m); else if (s == Screen::Trouble) drawTrouble(c, m); else drawNight(c, m);
-  const auto save = [&](const char* name) {
-    std::ofstream f(name, std::ios::binary);
-    f << "P4\n800 480\n";
-    for (uint8_t b : fb) f.put(static_cast<char>(~b));
-  };
-  save("build/live.pbm");
-  drawCalendar(c, m);
-  save("build/live_calendar.pbm");
+  if (s == Screen::Trouble) drawTrouble(c, m); else drawMain(c, m);  // by day, also at night
+  if (c.clipped) printf("  %d pixels off the screen\n", c.clipped), good = false;
+  std::ofstream f("build/live.pbm", std::ios::binary);
+  f << "P4\n800 480\n";
+  for (uint8_t b : fb) f.put(static_cast<char>(~b));
+  return !good;
 }

@@ -1,4 +1,4 @@
-// The phone page's answers, from the same code the Picco runs. tools/page_server.py puts it behind a web address.
+// The phone page's answers, from the same code the reader runs. tools/page_server.py puts it behind a web address.
 // Reads "path code length" and then the body, and writes "status length" and then the answer. The code is 4827.
 #include <cstdio>
 #include <iostream>
@@ -10,6 +10,7 @@
 #endif
 
 #include "../../lib/dash/phone.h"
+#include "ask.h"
 using namespace dash;
 
 int main() {
@@ -29,8 +30,11 @@ int main() {
   };
   Settings s;
   s.calendars = {{"Home", "https://calendar.example.com/secret-one"}, {"Work", "https://calendar.example.com/secret-two"}};
-  const auto tryLight = [](int percent, int warmth) { std::cerr << "LIGHT " << percent << "% warmth " << warmth << std::endl; };
-  auto open = std::make_unique<PhonePage>(s, "4827", tryCalendar, tryLight);
+  PhonePage::Reader can;
+  can.tryCalendar = tryCalendar;
+  can.tryLight = [](int percent, int warmth) { std::cerr << "LIGHT " << percent << "% warmth " << warmth << std::endl; };
+  can.ask = ask;  // stops are really looked up
+  auto open = std::make_unique<PhonePage>(s, "4827", can);
   std::string path, code;
   size_t length;
   while (std::cin >> path >> code >> length) {
@@ -43,10 +47,10 @@ int main() {
     std::cout << r.status << ' ' << r.json.size() << '\n' << r.json << std::flush;
     if (page.saved()) {
       std::cerr << "SAVED " << settingsJson(page.settings(), true) << std::endl;
-      open = std::make_unique<PhonePage>(Settings(page.settings()), "4827", tryCalendar, tryLight);
+      open = std::make_unique<PhonePage>(Settings(page.settings()), "4827", can);
     } else if (page.locked()) {
       std::cerr << "LOCKED" << std::endl;
-      open = std::make_unique<PhonePage>(s, "4827", tryCalendar, tryLight);
+      open = std::make_unique<PhonePage>(s, "4827", can);
     }
   }
 }

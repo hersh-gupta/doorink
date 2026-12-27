@@ -24,7 +24,7 @@ void headers(httpd_req_t* r) {
   httpd_resp_set_hdr(r, "Referrer-Policy", "no-referrer");
   httpd_resp_set_hdr(r, "Content-Security-Policy",
                      "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
-                     "connect-src 'self' https://api-v3.mbta.com; form-action 'none'; frame-ancestors 'none'; base-uri 'none'");
+                     "connect-src 'self' https://geocoding-api.open-meteo.com; form-action 'none'; frame-ancestors 'none'; base-uri 'none'");
 }
 
 esp_err_t sendPage(httpd_req_t* r) {

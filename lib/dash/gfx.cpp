@@ -6,6 +6,8 @@
 namespace dash {
 extern const uint8_t kBits[];
 extern const IconBits kIcons[];
+extern const uint32_t kPictureBytes;
+extern const uint8_t kPicture[];
 
 namespace {
 uint32_t nextCode(const std::string& s, size_t& i) {
@@ -85,6 +87,12 @@ void Canvas::icon(Icon i, int size, int x, int cy, bool black) {
     const IconBits& b = kIcons[static_cast<int>(i) * 3 + k];
     if (b.size == size) bits(b.bits, size, size, x, cy - size / 2, black);
   }
+}
+
+void Canvas::picture() {
+  int at = 0;
+  for (uint32_t i = 0; i + 1 < kPictureBytes; i += 2)  // a count and a value
+    for (int n = kPicture[i]; n && at < BYTES; n--) fb_[at++] = kPicture[i + 1];
 }
 
 void Canvas::rotate180() {

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480" fill="none" stroke="#000" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+<rect width="800" height="480" fill="#fff" stroke="none"/>
+<!-- floor -->
+<path d="M36 420H764"/>
+<!-- door -->
+<path d="M296 420V64a10 10 0 0 1 10-10h188a10 10 0 0 1 10 10v356"/>
+<path d="M318 420V76h164v344z" fill="#000"/>
+<path d="M356 214v-46a44 44 0 0 1 88 0v46z" fill="#fff" stroke="#fff"/>
+<path d="M400 126v88M358 170h84"/>
+<rect x="356" y="252" width="88" height="128" rx="4" stroke="#fff"/>
+<circle cx="462" cy="244" r="8" fill="#fff" stroke="none"/>
+<!-- mat -->
+<path d="M290 442h220"/>
+<path d="M318 458h164"/>
+<!-- hooks, coat and umbrella -->
+<path d="M66 130h176"/>
+<path d="M108 130v18M202 130v18"/>
+<path d="M108 148c-10 12-30 14-36 34l-16 96h20l6-34v78h52v-78l6 34h20l-16-96c-6-20-26-22-36-34z" fill="#000"/>
+<path d="M108 170v146" stroke="#fff" stroke-width="5"/>
+<path d="M202 148a10 10 0 0 1 10 10v0a10 10 0 0 1-20 0" />
+<path d="M202 162v20M202 182c-16 30-18 80-12 118h24c6-38 4-88-12-118zM202 300v24"/>
+<path d="M202 196v100" stroke-width="5"/>
+<!-- boots -->
+<path d="M78 356h26v34c14 2 26 8 26 26v4H78z" fill="#000"/>
+<path d="M150 356h26v34c14 2 26 8 26 26v4h-52z" fill="#000"/>
+<!-- table, plant and picture -->
+<path d="M560 300h176M578 300v120M718 300v120M578 334h140"/>
+<path d="M618 252h56l-8 48h-40z" fill="#000"/>
+<path d="M646 252c0-30 2-54 0-80M646 222c-28 0-42-16-44-38 26 0 42 14 44 38zM646 204c26-2 40-18 40-42-26 2-40 18-40 42zM646 176c-16-14-18-32-8-50 16 14 20 32 8 50z"/>
+<path d="M604 420v-46h88v46M604 392h88"/>
+</svg>

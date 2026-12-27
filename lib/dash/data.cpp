@@ -3,20 +3,14 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
-#include "dash.h"
+#include "util.h"
 
 namespace dash {
-namespace {
 
-constexpr const char* kMbta = "https://api-v3.mbta.com";
-
-bool parse(const std::string& json, JsonDocument& doc) {
-  return !deserializeJson(doc, json.data(), json.size()) && doc["data"].is<JsonArray>();
-}
-
-struct tm local(time_t t) {
+struct tm localTime(time_t t) {
   struct tm r{};
 #ifdef _WIN32
   localtime_s(&r, &t);
@@ -27,26 +21,33 @@ struct tm local(time_t t) {
 }
 
 time_t midnight(time_t now, int daysAhead) {
-  struct tm t = local(now);
+  struct tm t = localTime(now);
   t.tm_mday += daysAhead;
   t.tm_hour = t.tm_min = t.tm_sec = 0, t.tm_isdst = -1;
   return mktime(&t);
 }
 
-std::string routes() {
-  std::string r;
-  for (const LineConfig& l : settings.lines) r += (r.empty() ? "" : ",") + l.route;
-  return r;
+void sortByTime(std::vector<Departure>& v) {
+  std::sort(v.begin(), v.end(), [](const Departure& a, const Departure& b) { return a.at < b.at; });
 }
 
-constexpr const char* kAlertFields = "&fields%5Balert%5D=header,effect,severity,active_period,informed_entity";
-
-bool isBig(const Alert& a) {
-  return a.effect == "SUSPENSION" || a.effect == "NO_SERVICE" || a.effect == "SHUTTLE" ||
-         (a.effect == "DELAY" && a.severity >= 6);
+std::string coordinate(int hundredths) {
+  char s[12];
+  snprintf(s, sizeof s, "%s%d.%02d", hundredths < 0 ? "-" : "", std::abs(hundredths) / 100, std::abs(hundredths) % 100);
+  return s;
 }
 
-}  // namespace
+std::string clockFace(int hour, int minute) {
+  char b[8];
+  snprintf(b, sizeof b, "%d:%02d", settings.clock24 ? hour % 24 : (hour + 11) % 12 + 1, minute);
+  return b;
+}
+
+// A delay of unknown length counts as a long one while it is news. Some agencies leave such notices up for weeks.
+static bool isBig(const Alert& a, time_t now) {
+  return a.effect == "SUSPENSION" || a.effect == "NO_SERVICE" || a.effect == "SHUTTLE" || a.effect == "SEVERE_DELAY" ||
+         (a.effect == "DELAY" && (a.severity >= 6 || (!a.severity && now - a.start < 12 * 3600)));
+}
 
 time_t parseTime(const char* s) {
   int y, mo, d, h, mi, sec, oh = 0, om = 0;
@@ -61,81 +62,6 @@ time_t parseTime(const char* s) {
   const int64_t days = era * 146097LL + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
   const int offset = (oh * 60 + om) * (sign == '-' ? -60 : 60);
   return static_cast<time_t>(days * 86400 + h * 3600 + mi * 60 + sec - offset);
-}
-
-bool parsePredictions(const std::string& json, Departures& out) {
-  JsonDocument doc;
-  if (!parse(json, doc)) return false;
-  Departures d;
-  for (JsonObject p : doc["data"].as<JsonArray>()) {
-    const JsonObject a = p["attributes"];
-    const char* relation = a["schedule_relationship"] | "";
-    if (!strcmp(relation, "SKIPPED") || !strcmp(relation, "CANCELLED")) {
-      d.canceled.push_back(p["relationships"]["trip"]["data"]["id"] | "");
-      continue;
-    }
-    // A stop with no departure time is the end of that trip: nobody can board there.
-    if (const time_t t = parseTime(a["departure_time"] | "")) d.times.push_back(t);
-  }
-  std::sort(d.times.begin(), d.times.end());
-  out = d;
-  return true;
-}
-
-bool parseSchedules(const std::string& json, Departures& out) {
-  JsonDocument doc;
-  if (!parse(json, doc)) return false;
-  out.times.clear();
-  for (JsonObject p : doc["data"].as<JsonArray>()) {
-    const std::string trip = p["relationships"]["trip"]["data"]["id"] | "";
-    if (std::find(out.canceled.begin(), out.canceled.end(), trip) != out.canceled.end()) continue;
-    if (const time_t t = parseTime(p["attributes"]["departure_time"] | "")) out.times.push_back(t);
-  }
-  std::sort(out.times.begin(), out.times.end());
-  out.scheduled = true;
-  return true;
-}
-
-bool parseAlerts(const std::string& json, time_t now, std::vector<Alert>& out, int daysAhead) {
-  JsonDocument doc;
-  if (!parse(json, doc)) return false;
-  std::vector<Alert> found;
-  const time_t horizon = daysAhead ? midnight(now, daysAhead) : 0;
-  for (JsonObject item : doc["data"].as<JsonArray>()) {
-    const JsonObject j = item["attributes"];
-    Alert a;
-    bool active = false;
-    time_t next = 0;
-    for (JsonObject p : j["active_period"].as<JsonArray>()) {
-      const time_t start = parseTime(p["start"] | ""), end = parseTime(p["end"] | "");
-      if (start <= now && (!end || now < end)) active = true, a.start = start;
-      if (start > now && start < horizon && (!next || start < next)) next = start;
-    }
-    if (daysAhead) {
-      if (active || !next) continue;
-      a.start = next;
-    } else if (!active) {
-      continue;
-    }
-    a.effect = j["effect"] | "";
-    a.header = j["header"] | "";
-    a.severity = j["severity"] | 0;
-    for (JsonObject e : j["informed_entity"].as<JsonArray>()) {
-      const char* route = e["route"] | "";
-      const char* stop = e["stop"] | "";
-      for (size_t i = 0; i < settings.lines.size(); i++) {
-        const LineConfig& l = settings.lines[i];
-        if (route != l.route) continue;
-        if (!e["direction_id"].isNull() && e["direction_id"].as<int>() != l.direction) continue;
-        if (!e["trip"].isNull()) continue;  // about one trip, not the line
-        a.lines |= 1 << i;
-        if (!*stop || stop == l.stop) a.stops |= 1 << i;
-      }
-    }
-    if (a.lines) found.push_back(a);
-  }
-  out = found;
-  return true;
 }
 
 bool parseWeather(const std::string& json, Weather& out) {
@@ -157,78 +83,58 @@ bool parseWeather(const std::string& json, Weather& out) {
   return true;
 }
 
-std::string predictionsUrl(const LineConfig& l) {
-  return std::string(kMbta) + "/predictions?filter%5Bstop%5D=" + l.stop + "&filter%5Broute%5D=" + l.route +
-         "&filter%5Bdirection_id%5D=" + std::to_string(l.direction) +
-         "&sort=departure_time&page%5Blimit%5D=20&fields%5Bprediction%5D=departure_time,schedule_relationship";
-}
-
-std::string schedulesUrl(const LineConfig& l, time_t now) {
-  // The MBTA's day runs to about 3 AM: 1:30 AM is 25:30 of the day before.
-  const time_t shifted = now - 3 * 3600;
-  const struct tm day = local(shifted), t = local(now);
-  char when[48];
-  snprintf(when, sizeof when, "&filter%%5Bdate%%5D=%04d-%02d-%02d", day.tm_year + 1900, day.tm_mon + 1, day.tm_mday);
-  char from[40];
-  snprintf(from, sizeof from, "&filter%%5Bmin_time%%5D=%02d:%02d", t.tm_hour < 3 ? t.tm_hour + 24 : t.tm_hour, t.tm_min);
-  return std::string(kMbta) + "/schedules?filter%5Bstop%5D=" + l.stop + "&filter%5Broute%5D=" + l.route +
-         "&filter%5Bdirection_id%5D=" + std::to_string(l.direction) + when + from +
-         "&sort=departure_time&page%5Blimit%5D=20&fields%5Bschedule%5D=departure_time";
-}
-
-std::string alertsUrl() {
-  return std::string(kMbta) + "/alerts?filter%5Broute%5D=" + routes() +
-         "&filter%5Bactivity%5D=BOARD,EXIT,RIDE&filter%5Bdatetime%5D=NOW" + kAlertFields;
-}
-
-std::string plannedUrl() {
-  return std::string(kMbta) + "/alerts?filter%5Broute%5D=" + routes() +
-         "&filter%5Bactivity%5D=BOARD,EXIT,RIDE&filter%5Blifecycle%5D=UPCOMING,ONGOING_UPCOMING" + kAlertFields;
-}
-
-std::string accessUrl() {
-  std::string stops;
-  for (const LineConfig& l : settings.lines) stops += (stops.empty() ? "" : ",") + l.stop;
-  return std::string(kMbta) + "/alerts?filter%5Bstop%5D=" + stops +
-         "&filter%5Bactivity%5D=USING_WHEELCHAIR,USING_ESCALATOR&filter%5Bdatetime%5D=NOW" + kAlertFields;
-}
-
 std::string weatherUrl() {
-  return std::string("https://api.open-meteo.com/v1/forecast?latitude=") + kLatitude + "&longitude=" + kLongitude +
+  std::string zone = settings.place.zone;
+  for (size_t p = 0; (p = zone.find('/', p)) != std::string::npos; p += 3) zone.replace(p, 1, "%2F");
+  return "https://api.open-meteo.com/v1/forecast?latitude=" + coordinate(settings.place.latitude) + "&longitude=" + coordinate(settings.place.longitude) +
          "&current=temperature_2m,apparent_temperature,weather_code,is_day"
          "&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=5"
-         "&timezone=America%2FNew_York&temperature_unit=fahrenheit&timeformat=unixtime";
+         "&timeformat=unixtime&timezone=" + zone + (settings.fahrenheit ? "&temperature_unit=fahrenheit" : "");
 }
 
-std::vector<int> minutesToGo(const Model& m, int line) {
-  std::vector<int> r;
+bool has(const std::vector<std::string>& v, const std::string& s) { return std::find(v.begin(), v.end(), s) != v.end(); }
+bool has(const std::vector<Departure>& v, const std::string& trip) {
+  return std::any_of(v.begin(), v.end(), [&](const Departure& d) { return d.trip == trip; });
+}
+
+bool fillsGaps(const LineConfig& l) { return l.mode != "SUBWAY" && l.mode != "TRAM"; }
+
+std::vector<ToGo> minutesToGo(const Model& m, int line) {
+  std::vector<ToGo> r;
   const Departures& d = m.lines[line];
   if (!m.now || !d.fetched || m.now - d.fetched > 25 * 60) return r;
+  const auto add = [&](const Departure& t, bool scheduled) {
+    const long s = static_cast<long>(t.at - m.now);
+    if (s >= settings.lines[line].walkMinutes * 60L) r.push_back({static_cast<int>(s / 60), scheduled});
+  };
+  for (const Departure& t : d.times) add(t, false);
+  const time_t after = !d.times.empty() && !fillsGaps(settings.lines[line]) ? d.times.back().at : 0;
   // The timetable knows nothing of a suspension: do not promise trains that are not running.
-  if (d.scheduled)
-    for (const Alert& a : m.alerts)
-      if (a.stops & 1 << line && (a.effect == "SUSPENSION" || a.effect == "NO_SERVICE" || a.effect == "SHUTTLE")) return r;
-  for (const time_t t : d.times) {
-    const long s = static_cast<long>(t - m.now);
-    if (s >= settings.lines[line].walkMinutes * 60L) r.push_back(s / 60);
-  }
+  const bool silent = d.times.empty() && (d.seenLive || settings.lines[line].live);
+  for (const Alert& a : m.alerts)
+    if ((a.stops & 1 << line || (silent && a.lines & 1 << line)) && (a.effect == "SUSPENSION" || a.effect == "NO_SERVICE" || a.effect == "SHUTTLE")) return r;
+  for (const Departure& t : d.timetable)
+    if (!has(d.times, t.trip) && !has(d.canceled, t.trip) && !has(d.gone, t.trip) && t.at > after) add(t, true);
+  std::stable_sort(r.begin(), r.end(), [](const ToGo& a, const ToGo& b) { return a.minutes < b.minutes; });
   return r;
 }
 
 bool isNight(time_t now) {
   if (!now) return false;
-  const int h = local(now).tm_hour;
+  const int h = localTime(now).tm_hour;
   const int start = settings.nightStart, end = settings.nightEnd;
   return start > end ? h >= start || h < end : h >= start && h < end;
 }
 
 int transitInterval(time_t now) {
-  const struct tm t = local(now);
+  const struct tm t = localTime(now);
   const bool busy = t.tm_wday >= 1 && t.tm_wday <= 5 &&
                     ((settings.mornings && t.tm_hour >= kMorningStart && t.tm_hour < kMorningEnd) ||
                      (settings.evenings && t.tm_hour >= kEveningStart && t.tm_hour < kEveningEnd));
   return busy ? std::min(settings.busyMinutes, settings.transitMinutes) : settings.transitMinutes;
 }
+
+int retryMinutes(int failures, int usual) { return std::min(1 << std::clamp(failures - 1, 0, 4), usual); }
 
 int lightPercent(bool night, const LightButton& button) { return button.on ? settings.buttonLight : night ? settings.nightLight : 0; }
 
@@ -237,10 +143,12 @@ int troubleLine(const Model& m, const Alert** alert) {
   for (int i = 0; i < 2; i++) {
     if (!settings.lines[i].alerts) continue;
     for (const Alert& a : m.alerts) {
-      if (!isBig(a) || !(a.lines & 1 << i)) continue;
+      if (!isBig(a, m.now) || !(a.lines & 1 << i)) continue;
       // Trouble elsewhere on the line takes over only once it stops the live trains here.
       // Judged on the fetched data, not the countdown, so the screen does not flip back and forth as trains pass.
-      const bool live = !m.lines[i].scheduled && !m.lines[i].times.empty();
+      // Where there never are live times, that says nothing.
+      const Departures& d = m.lines[i];
+      const bool live = !d.times.empty() || !(d.seenLive || settings.lines[i].live);
       if (a.effect != "DELAY" && !(a.stops & 1 << i) && live) continue;
       if (alert) *alert = &a;
       return i;
@@ -250,7 +158,9 @@ int troubleLine(const Model& m, const Alert** alert) {
 }
 
 std::string alertTitle(const Alert& a, const LineConfig& l) {
+  if (a.effect == "SEVERE_DELAY") return "Severe delays";
   if (a.effect == "DELAY") {
+    if (!a.severity) return "Delays";  // how long is not said
     // The MBTA's severity scale for delays.
     static const char* const length[] = {"10 min", "15 min", "20 min", "25 min", "30 min", "30+ min", "1 hour+"};
     return a.severity < 3 ? "Minor delays" : std::string("Delays ") + length[std::min(a.severity, 9) - 3];
@@ -263,6 +173,7 @@ std::string alertTitle(const Alert& a, const LineConfig& l) {
   if (a.effect == "CANCELLATION") return "Cancellations";
   if (a.effect == "ELEVATOR_CLOSURE") return "Elevator out";
   if (a.effect == "ESCALATOR_CLOSURE") return "Escalator out";
+  if (a.effect == "ACCESSIBILITY_ISSUE") return "Accessibility";
   if (a.effect == "STOP_CLOSURE" || a.effect == "STATION_CLOSURE") return "Stop closed";
   if (a.effect == "STOP_MOVE" || a.effect == "STOP_MOVED") return "Stop moved";
   return "Service change";

@@ -1,5 +1,5 @@
 #pragma once
-// A plain 800x480 1-bit canvas. Knows nothing about the Picco, so the same code draws on a PC for the tests.
+// A plain 800x480 1-bit canvas. Knows nothing about the reader, so the same code draws on a PC for the tests.
 #include <cstdint>
 #include <initializer_list>
 #include <string>
@@ -25,6 +25,7 @@ class Canvas {
   int textRight(const Font& f, int right, int cy, const std::string& s, bool black = true, int spacing = 0);
   int textCenter(const Font& f, int cx, int cy, const std::string& s, bool black = true, int spacing = 0);
   void icon(Icon i, int size, int x, int cy, bool black = true);  // size: 94, 80 or 56
+  void picture();  // the whole screen: the one that stays while the reader is off
   void rotate180();
   static int width(const Font& f, const std::string& s, int spacing = 0);
   // The first font in which the text fits, or the last one.

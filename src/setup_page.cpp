@@ -51,7 +51,7 @@ bool askForWifi(const std::string& apName, const std::string& apPassword, const 
            "autocapitalize=off autocorrect=off><datalist id=l>");
     for (const String& n : names) h += "<option value=\"" + escape(n) + "\">";
     h += F("</datalist><label for=p>Password</label><input id=p name=p type=password maxlength=63 autocomplete=off>"
-           "<button>Save to Picco</button></form><p>The Picco keeps this to itself. It only works with 2.4 GHz Wi-Fi.</p>");
+           "<button>Save to reader</button></form><p>The reader keeps this to itself. It only works with 2.4 GHz Wi-Fi.</p>");
     server.sendHeader("Cache-Control", "no-store");
     server.send(200, "text/html", h);
   };
@@ -59,7 +59,7 @@ bool askForWifi(const std::string& apName, const std::string& apPassword, const 
     network = server.arg("n").c_str();
     password = server.arg("p").c_str();
     if (network.empty() || network.size() > 32 || password.size() > 63) return page();
-    server.send(200, "text/html", String(FPSTR(kTop)) + F("<p>Saved. Look at the Picco: it is trying your Wi-Fi now.</p>"));
+    server.send(200, "text/html", String(FPSTR(kTop)) + F("<p>Saved. Look at the reader: it is trying your Wi-Fi now.</p>"));
     answered = true;
   });
   server.onNotFound(page);

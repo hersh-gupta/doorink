@@ -11,17 +11,23 @@
 #include <Preferences.h>
 #include <Rtc.h>
 #include <driver/gpio.h>
+#include <driver/rtc_io.h>
+#include <esp_heap_caps.h>
 #include <esp_random.h>
 #include <esp_sleep.h>
+#include <esp_system.h>
 
+#include <algorithm>
 #include <atomic>
 #include <esp_timer.h>
 #include <sys/time.h>
 
-#include "dash.h"
+#include "mbta.h"
 #include "net.h"
 #include "phone_server.h"
 #include "setup_page.h"
+#include "transit.h"
+#include "util.h"
 
 SET_LOOP_TASK_STACK_SIZE(16 * 1024);  // secure connections need more than the usual 8 KB
 
@@ -32,6 +38,13 @@ namespace {
 constexpr auto kPower = static_cast<gpio_num_t>(BoardConfig::DEFAULT_DEVICE.input.power);
 constexpr int kUp = BoardConfig::DEFAULT_DEVICE.input.up;
 constexpr int kDown = BoardConfig::DEFAULT_DEVICE.input.down;
+constexpr auto kSwitch = static_cast<gpio_num_t>(BoardConfig::DEFAULT_DEVICE.input.toggleSwitch);  // LOW is on
+constexpr bool kHasSwitch = BoardConfig::DEFAULT_DEVICE.input.toggleSwitch >= 0;
+constexpr bool kHasLight = BoardConfig::DEFAULT_DEVICE.frontlight.gpio >= 0 ||
+                           BoardConfig::DEFAULT_DEVICE.i2cFrontlight.controller != BoardConfig::I2cFrontlightController::None;
+// What any reader needs to run this. The canvas has a fixed size, and the buttons must be plain ones that connect to ground.
+static_assert(BoardConfig::DEFAULT_DEVICE.displayWidth == Canvas::W && BoardConfig::DEFAULT_DEVICE.displayHeight == Canvas::H, "Needs an 800x480 screen");
+static_assert(kPower >= 0 && kUp >= 0 && kDown >= 0 && !BoardConfig::DEFAULT_DEVICE.input.powerActiveHigh, "Needs power, up and down buttons");
 constexpr uint32_t kAwakeAfterStartMs = 20000;  // time for a computer to reach it over USB before the first nap
 constexpr uint64_t kLowBatteryCheckUs = 10ULL * 60 * 1000 * 1000;
 
@@ -49,13 +62,14 @@ struct Held {
   std::string version;
   int32_t day = -1;
 } held[kMaxCalendars];
-int failures = 0, lowReadings = 0;
+Asking asking[kMaxLines];
+int transitFailures = 0, weatherFailures = 0, lowReadings = 0;
 uint32_t startedMs = 0, lastPressMs = 0;
 bool shownOnce = false;
 Screen shown = Screen::Main;
 int sinceClean = 0;
 
-RTC_DATA_ATTR bool sleptOnLowBattery;
+RTC_DATA_ATTR bool sleptOnLowBattery, sleptBySwitch;
 
 // How long a charge lasts: when it was unplugged, and when each percent was first reached.
 struct Run {
@@ -64,6 +78,22 @@ struct Run {
   uint32_t reached[101] = {};
 } run;
 bool wasPlugged = false;
+
+// The latest updates, kept through the naps, to see afterwards what happened while no computer was connected.
+struct Tried {
+  uint32_t at = 0;
+  bool napped = false, transit = false, transitOk = false, weather = false, weatherOk = false;
+  uint16_t joinMs = 0, allMs = 0, freeKb = 0;
+  char problem[40] = "";
+} tried[300];
+uint32_t triedCount = 0, naps = 0, clockFixes = 0;
+int worstClockFix = 0;
+bool nappedSince = false;
+// A restart wipes that list, so the latest restarts are also kept in the flash.
+struct Start {
+  uint32_t at;
+  int32_t reason;  // esp_reset_reason()
+} starts[8] = {};
 
 // ---- Clock ----
 
@@ -74,7 +104,12 @@ void clockFromRtc() {
   snprintf(iso, sizeof iso, "%04u-%02u-%02uT%02u:%02u:%02uZ", t.year, t.month, t.day, t.hour, t.minute, t.second);
   const timeval tv = {parseTime(iso), 0};
   // The chip's own clock wanders while it naps; the RTC's crystal does not.
-  if (llabs(static_cast<long long>(tv.tv_sec) - time(nullptr)) > 1) settimeofday(&tv, nullptr);
+  const long long off = static_cast<long long>(tv.tv_sec) - time(nullptr);
+  if (llabs(off) <= 1) return;
+  settimeofday(&tv, nullptr);
+  if (llabs(off) > 86400) return;  // it was not set at all
+  clockFixes++;
+  if (llabs(off) > abs(worstClockFix)) worstClockFix = off;
 }
 
 void rtcFromClock() {
@@ -136,6 +171,44 @@ void printRun() {
   Serial.printf("[battery] run from %u%%\n", run.startPercent);
   for (int p = 100; p >= 0; p--)
     if (run.reached[p]) Serial.printf("[battery] %d%% after %lu min\n", p, static_cast<unsigned long>((run.reached[p] - run.start) / 60));
+}
+
+void noteStart() {
+  if (store.getBytesLength("starts") == sizeof starts) store.getBytes("starts", starts, sizeof starts);
+  std::rotate(std::begin(starts), std::end(starts) - 1, std::end(starts));
+  starts[0] = {static_cast<uint32_t>(clockNow()), static_cast<int32_t>(esp_reset_reason())};
+  store.putBytes("starts", starts, sizeof starts);
+}
+
+void printRecord() {
+  Serial.setTxTimeoutMs(200);  // here the computer is listening, so wait for it
+  printRun();
+  const auto when = [](time_t at) {
+    char text[20];
+    struct tm w;
+    localtime_r(&at, &w);
+    strftime(text, sizeof text, "%m-%d %H:%M:%S", &w);
+    return std::string(text);
+  };
+  for (const Start& s : starts)
+    if (s.reason) Serial.printf("[start] %s reason %ld\n", when(s.at).c_str(), static_cast<long>(s.reason));
+  constexpr uint32_t kept = std::size(tried);
+  Serial.printf("[tried] now %s, up %lu min, %lu naps, clock put right %lu times, by %d s at most. Showing %lu of %lu updates\n",
+                when(clockNow()).c_str(), static_cast<unsigned long>(millis() / 60000), static_cast<unsigned long>(naps),
+                static_cast<unsigned long>(clockFixes), worstClockFix, static_cast<unsigned long>(std::min(triedCount, kept)),
+                static_cast<unsigned long>(triedCount));
+  for (uint32_t i = triedCount > kept ? triedCount - kept : 0; i < triedCount; i++) {
+    const Tried& t = tried[i % kept];
+    Serial.printf("[tried] %s %s transit %s weather %s join %u ms, all %u ms, %u KB free %s\n", when(t.at).c_str(), t.napped ? "nap  " : "awake",
+                  !t.transit ? "-   " : t.transitOk ? "ok  " : "FAIL", !t.weather ? "-   " : t.weatherOk ? "ok  " : "FAIL", t.joinMs, t.allMs,
+                  t.freeKb, t.problem);
+  }
+  Serial.println("[tried] end");
+  Serial.setTxTimeoutMs(1);
+}
+
+void answerComputer() {
+  if (Serial.available() && Serial.read() == '?') printRecord();
 }
 
 // ---- Screen ----
@@ -216,40 +289,90 @@ void showPage(Draw draw) {
 
 // ---- Updates ----
 
-void updateLine(int i) {
+// Departures and alerts for one stop, from Transitous.
+bool askTransitous(int i) {
+  const LineConfig& l = settings.lines[i];
+  bool got = false;
+  // At a big station the first answer may hold too few of this line's departures. What works is remembered.
+  for (int attempt = 0; attempt < 3; attempt++) {
+    DepartureReader reader(l, i, clockNow());
+    Departures d;
+    Notes notes;
+    const bool ok = net::get(departuresUrl(l, asking[i]), [&](const char* data, size_t n) { reader.feed(data, n); }, kTransitAgent) &&
+                    reader.finish(d, notes);
+    if (!ok) break;
+    got = true;
+    model.now = clockNow();
+    d.fetched = model.now;
+    d.seenLive = model.lines[i].seenLive || !d.times.empty();
+    model.lines[i] = d;
+    mergeAlerts(model.alerts, i, notes.now);
+    mergeAlerts(model.planned, i, settings.alertPlanned ? notes.planned : std::vector<Alert>{});
+    mergeAlerts(model.access, i, settings.alertAccess ? notes.access : std::vector<Alert>{});
+    model.alertsFetched = model.noticesFetched = model.now;
+    if (!reader.askAgain(asking[i])) break;
+  }
+  return got;
+}
+
+#if DOORINK_MBTA
+bool askMbta(int i) {
   std::string body;
-  Departures d;
-  if (!net::get(predictionsUrl(settings.lines[i]), body) || !parsePredictions(body, d)) return;
+  Departures d, before = model.lines[i];
+  if (!net::get(predictionsUrl(settings.lines[i]), body) || !parsePredictions(body, d)) return false;
   model.now = clockNow();
   d.fetched = model.now;
+  d.seenLive = before.seenLive || !d.times.empty();
+  if (!before.timetableFetched) before.timetable.clear();  // that one was from Transitous, which names trips differently
+  carryOver(d, before, model.now);
   model.lines[i] = d;
-  if (!minutesToGo(model, i).empty()) return;
-  // No live trains that can be reached: fall back to the timetable, without the trips marked as canceled.
-  if (net::get(schedulesUrl(settings.lines[i], model.now), body) && parseSchedules(body, d)) model.lines[i] = d;
+  if (!fillsGaps(settings.lines[i]) && !minutesToGo(model, i).empty()) return true;
+  // The timetable holds for hours, so one answer serves for the next one.
+  if (d.timetableFetched && model.now - d.timetableFetched < 3600) return true;
+  if (net::get(schedulesUrl(settings.lines[i], model.now), body) && parseSchedules(body, d)) {
+    d.timetableFetched = model.now;
+    model.lines[i] = d;
+  }
+  return true;
 }
 
-// Planned work and elevators change slowly, so they are asked for along with the weather.
-void updateNotices() {
+// The alerts now in force, for the lines in `which`, a bit for each.
+void askMbtaAlerts(int which) {
   std::string body;
-  bool ok = true;
-  model.planned.clear();
-  model.access.clear();
-  if (settings.alertPlanned) ok = net::get(plannedUrl(), body) && parseAlerts(body, clockNow(), model.planned, 7);
-  if (settings.alertAccess) ok = net::get(accessUrl(), body) && parseAlerts(body, clockNow(), model.access) && ok;
-  model.noticesFetched = clockNow();
-  if (!ok) Serial.println("[notices] not all read");
+  std::vector<Alert> all;
+  if (!net::get(alertsUrl(), body) || !parseAlerts(body, clockNow(), all)) return;
+  for (size_t i = 0; i < settings.lines.size(); i++) {
+    if (!(which & 1 << i)) continue;
+    std::vector<Alert> mine;
+    for (Alert a : all)
+      if (a.lines & 1 << i) a.lines = 1 << i, a.stops &= 1 << i, mine.push_back(a);
+    mergeAlerts(model.alerts, i, mine);
+  }
+  model.alertsFetched = clockNow();
 }
+#endif
 
-bool updateTransit(bool notices) {
-  std::string body;
-  if (net::get(alertsUrl(), body) && parseAlerts(body, clockNow(), model.alerts)) model.alertsFetched = clockNow();
-  const time_t before = model.lines[0].fetched, before66 = model.lines[1].fetched;
-  updateLine(0);
-  updateLine(1);
-  if (troubleLine(model) >= 0 && settings.lines.size() > 2) updateLine(2);
-  if (notices) updateNotices();
+bool updateTransit() {
+  bool shownRead = false;
+  int backup = 0;
+  for (int i = 0; i < static_cast<int>(settings.lines.size()); i++) {
+    // The third stop is on the screen only in times of trouble. Otherwise it is asked about just for its alerts.
+    if (i >= 2 && !settings.lines[i].alerts && troubleLine(model) < 0) continue;
+    bool ok = askTransitous(i);
+#if DOORINK_MBTA
+    const Departures& d = model.lines[i];
+    if (fromMbta(settings.lines[i]) && (!ok || (d.times.empty() && d.timetable.empty())) && askMbta(i)) ok = true, backup |= 1 << i;
+#endif
+    if (ok && i < 2) shownRead = true;
+    // Alerts that could not be read again for a while may be long over.
+    if (!ok && clockNow() - model.lines[i].fetched > 25 * 60) mergeAlerts(model.alerts, i, {});
+  }
+#if DOORINK_MBTA
+  if (backup) askMbtaAlerts(backup);
+#endif
+  if (backup) Serial.printf("[transit] asked the MBTA itself for %d\n", backup);
   net::closeConnection();
-  return model.lines[0].fetched != before || model.lines[1].fetched != before66;
+  return shownRead;
 }
 
 bool updateWeather() {
@@ -301,7 +424,12 @@ void update(bool everything) {
 
   setCpuFrequencyMhz(240);
   const uint32_t t0 = millis();
+  Tried t;
+  t.napped = nappedSince, nappedSince = false;
+  t.transit = transit, t.weather = weather;
+  t.freeKb = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024;
   bool ok = net::join(wifiName, wifiPassword);
+  t.joinMs = std::min<uint32_t>(millis() - t0, 65535);
   if (ok && (!model.now || tick >= nextClockSync)) {
     if (net::syncClock()) {
       rtcFromClock();
@@ -310,33 +438,39 @@ void update(bool everything) {
   }
   model.now = clockNow();
   ok = ok && model.now;
-  if (ok && transit) {
-    ok = updateTransit(weather);
-    if (ok) nextTransit = model.now + transitInterval(model.now) * 60 - 20;
+  // Counted from when this began, or a slow connection would make every interval a minute longer. Each keeps its own
+  // time, so that trouble with the weather does not hold back the trains.
+  const time_t began = tick > 1767225600 ? tick : time(nullptr);
+  const auto next = [&](int& failures, bool good, int usual) {
+    failures = good ? 0 : std::min(failures + 1, 5);
+    return began + (good ? usual : retryMinutes(failures, usual)) * 60 - 20;
+  };
+  if (transit) {
+    t.transitOk = ok && updateTransit();
+    nextTransit = next(transitFailures, t.transitOk, transitInterval(began));
   }
-  if (ok && weather) {
-    ok = updateWeather();
-    if (ok) nextWeather = model.now + (isNight(model.now) ? kNightMinutes : settings.weatherMinutes) * 60 - 20;
+  if (weather) {
+    t.weatherOk = ok && updateWeather();
+    nextWeather = next(weatherFailures, t.weatherOk, isNight(began) ? kNightMinutes : settings.weatherMinutes);
   }
+  ok = (!transit || t.transitOk) && (!weather || t.weatherOk);
   if (model.now && calendars && net::joined()) {
     // After a button press somebody is standing there: show the trains before asking about calendars.
     if (everything && shownOnce) showDashboard();
     // A broken link must not hold back the trains, so this does not count towards `ok`.
     const bool read = updateCalendars();
     if (read) model.calendarsFetched = clockNow();
-    nextCalendars = model.now + (read ? settings.calendarMinutes : 30) * 60 - 20;
+    nextCalendars = began + (read ? settings.calendarMinutes : 30) * 60 - 20;
   }
   net::off();
   setCpuFrequencyMhz(80);
   if (guard) esp_timer_stop(guard);
 
-  failures = ok ? 0 : std::min(failures + 1, 5);
-  if (!ok) {  // try again after 1, 2, 4, 8, then 16 minutes
-    const time_t again = time(nullptr) + (60 << (failures - 1)) - 20;
-    if (transit) nextTransit = std::max(nextTransit, again);
-    if (weather) nextWeather = std::max(nextWeather, again);
-  }
-  Serial.printf("[update] %s in %lu ms\n", ok ? "done" : "failed", static_cast<unsigned long>(millis() - t0));
+  t.at = began;
+  t.allMs = std::min<uint32_t>(millis() - t0, 65535);
+  snprintf(t.problem, sizeof t.problem, "%s", net::problem().c_str());
+  tried[triedCount++ % std::size(tried)] = t;
+  Serial.printf("[update] %s in %lu ms %s\n", ok ? "done" : "failed", static_cast<unsigned long>(millis() - t0), t.problem);
   model.now = clockNow();
 }
 
@@ -344,7 +478,15 @@ void update(bool everything) {
 
 bool pressed() { return digitalRead(kPower) == LOW; }
 
-enum class Wake { Minute, Power, Up };
+// Whether the side switch says to be off. A moment's contact as it slides does not count.
+bool switchedOff() {
+  if (!kHasSwitch || !settings.switchOff) return false;
+  for (int i = 0; i < 5; i++, delay(10))
+    if (digitalRead(kSwitch) == HIGH) return false;
+  return true;
+}
+
+enum class Wake { Minute, Power, Up, Off };
 
 // Until just past the next minute, or a button press. Down only changes the light, so the wait goes on.
 Wake waitForMinute() {
@@ -354,18 +496,22 @@ Wake waitForMinute() {
     watchLight();
     if (pressed()) return Wake::Power;
     if (digitalRead(kUp) == LOW) return Wake::Up;
+    if (switchedOff()) return Wake::Off;
     const uint32_t gone = millis() - start;
     if (gone >= total) break;
     const uint32_t left = lightButton.nap(millis(), total - gone);
     // Napping cuts the USB connection, which is the way back in for new firmware. So: never while plugged in, nor
     // soon after starting or a button press.
     if (downHeld || model.plugged || millis() - startedMs < kAwakeAfterStartMs || millis() - lastPressMs < kAwakeAfterStartMs) {
+      answerComputer();
       delay(20);
       continue;
     }
     Serial.flush();
+    naps++, nappedSince = true;
     esp_sleep_enable_timer_wakeup(left * 1000ULL);
-    constexpr gpio_num_t buttons[] = {kPower, static_cast<gpio_num_t>(kUp), static_cast<gpio_num_t>(kDown)};
+    std::vector<gpio_num_t> buttons = {kPower, static_cast<gpio_num_t>(kUp), static_cast<gpio_num_t>(kDown)};
+    if (kHasSwitch && settings.switchOff) buttons.push_back(kSwitch);
     for (const auto pin : buttons) gpio_wakeup_enable(pin, GPIO_INTR_LOW_LEVEL);
     esp_sleep_enable_gpio_wakeup();
     esp_light_sleep_start();
@@ -386,11 +532,15 @@ void loadWifi() {
 
 // Starts over with these settings: what was fetched for the old stops and calendars means nothing now.
 void useSettings(const Settings& s) {
+  if (!(s.place == settings.place) || s.fahrenheit != settings.fahrenheit) model.weather = Weather{};
   settings = s;
+  setenv("TZ", clockRule(settings.place.zone), 1);  // reading the settings made sure that there is one
+  tzset();
   for (Departures& d : model.lines) d = Departures{};
+  for (Asking& a : asking) a = Asking{};
   model.alerts.clear(), model.planned.clear(), model.access.clear(), model.events.clear();
   model.alertsFetched = model.noticesFetched = model.calendarsFetched = 0;
-  model.calendars = settings.calendars;
+  model.calendars = settings.shownCalendars();
   for (Held& h : held) h = Held{};
   nextTransit = nextWeather = nextCalendars = 0;
 }
@@ -427,14 +577,19 @@ void openPhonePage() {
     char code[5];
     snprintf(code, sizeof code, "%04lu", static_cast<unsigned long>(esp_random() % 10000));
     std::atomic<bool> tried{false};
-    PhonePage page(settings, code, tryCalendar, [&](int percent, int warmth) { tried = true, shine(percent, warmth); });
+    PhonePage::Reader can;
+    can.tryCalendar = tryCalendar;
+    if (kHasLight) can.tryLight = [&](int percent, int warmth) { tried = true, shine(percent, warmth); };
+    can.ask = [](const std::string& url, const net::Piece& piece) { return net::get(url, piece, kTransitAgent); };
+    can.hasSwitch = kHasSwitch;
+    PhonePage page(settings, code, can);
     showPage([&](Canvas& c) { drawPhone(c, net::address(), code); });
     while (pressed() || digitalRead(kUp) == LOW) delay(20);
     delay(50);
     Serial.println("[phone] open");
     const bool served = servePhonePage(page, [&] {
       if (!tried) watchLight();  // once the page shows a light, that one stays until the page closes
-      return pressed();
+      return pressed() || switchedOff();
     });
     net::off();
     if (!served) {
@@ -499,10 +654,11 @@ void showStatus() {
   const time_t last = std::max(model.alertsFetched, model.weather.fetched);
   s.updated = last ? clockText(last) : "Not yet";
   showPage([&](Canvas& c) { drawStatus(c, s); });
-  while (pressed()) delay(20);
+  while (pressed() || digitalRead(kUp) == LOW) delay(20);
+  delay(50);  // the button's own bounce
   for (const uint32_t t0 = millis(); millis() - t0 < 20000; delay(20)) {
     watchLight(false);
-    if (pressed()) break;
+    if (pressed() || switchedOff()) break;
     if (digitalRead(kUp) == LOW) return wifiName.empty() ? setUpWifi() : openPhonePage();
     if (digitalRead(kDown) == LOW) return setUpWifi();
   }
@@ -526,33 +682,83 @@ void onPress() {
   showDashboard(true);
 }
 
-// Up shows the calendar for a minute, or until the next press.
+// Up shows the calendar for a minute, or until the next press. With the calendar off, it shows the status page.
 void onUp() {
   lastPressMs = millis();
+  if (!settings.calendarOn) {
+    showStatus();
+    update(!model.now || !model.alertsFetched);
+    lastPressMs = millis();
+    return showDashboard(true);
+  }
   model.now = clockNow();
   showPage([](Canvas& c) { drawCalendar(c, model); });
   while (digitalRead(kUp) == LOW) delay(20);
   delay(50);  // the button's own bounce
-  for (const uint32_t t0 = millis(); millis() - t0 < 60000 && !pressed() && digitalRead(kUp) == HIGH; delay(20)) watchLight();
+  for (const uint32_t t0 = millis(); millis() - t0 < 60000 && !pressed() && digitalRead(kUp) == HIGH && !switchedOff(); delay(20)) watchLight();
   while (pressed() || digitalRead(kUp) == LOW) delay(20);
   lastPressMs = millis();
   model.now = clockNow();
   showDashboard(true);
 }
 
-// ---- Empty battery ----
+// ---- Off: an empty battery, or the side switch ----
+
+void holdPowerForSleep() {
+  light.off();
+  for (const int pin : {BoardConfig::ACTIVE.power.latch0, BoardConfig::ACTIVE.power.latch1}) {
+    if (pin < 0) continue;
+    const auto latch = static_cast<gpio_num_t>(pin);  // keeps the board powered
+    gpio_hold_dis(latch);
+    pinMode(latch, OUTPUT);
+    digitalWrite(latch, HIGH);
+    gpio_hold_en(latch);
+  }
+  freeink::PowerManager::powerDownRailsForSleep();
+}
 
 [[noreturn]] void deepSleepUntilCharged() {
   sleptOnLowBattery = true;
-  light.off();
-  const auto latch = static_cast<gpio_num_t>(BoardConfig::ACTIVE.power.latch0);  // keeps the board powered
-  gpio_hold_dis(latch);
-  pinMode(latch, OUTPUT);
-  digitalWrite(latch, HIGH);
-  gpio_hold_en(latch);
-  freeink::PowerManager::powerDownRailsForSleep();
+  holdPowerForSleep();
   esp_sleep_enable_timer_wakeup(kLowBatteryCheckUs);
   freeink::PowerManager::deepSleepUntilPowerButton();
+}
+
+// The deepest sleep there is, with no clock running. Sliding the switch back starts it afresh. So does the power
+// button, but with the switch still on that only matters while plugged in.
+[[noreturn]] void deepSleepUntilSwitched() {
+  sleptBySwitch = true;
+  holdPowerForSleep();
+  esp_sleep_enable_ext0_wakeup(kSwitch, HIGH);
+  rtc_gpio_pulldown_dis(kSwitch);
+  rtc_gpio_pullup_en(kSwitch);
+  freeink::PowerManager::deepSleepUntilPowerButton();
+}
+
+// Returns when the switch is slid back. On battery it sleeps instead, and never returns.
+void turnedOff(bool pictureIsThere) {
+  lightButton.on = false;
+  setLight(false);
+  if (!pictureIsThere) showPage([](Canvas& c) { c.picture(); });
+  Serial.println("[switch] off");
+  for (uint32_t checked = millis(); switchedOff(); delay(50)) {
+    // While plugged in it only waits, so that a computer can still reach it.
+    if (millis() - checked > 5000) checked = millis(), model.now = clockNow(), readBattery();
+    if (!model.plugged && millis() - startedMs > kAwakeAfterStartMs) {
+      saveRun();
+      display.deepSleep();
+      deepSleepUntilSwitched();
+    }
+    answerComputer();
+  }
+  Serial.println("[switch] on");
+  lastPressMs = millis();
+  clockFromRtc();
+  model.now = clockNow();
+  shownOnce = false;
+  showDashboard(true);
+  update(false);
+  showDashboard();
 }
 
 }  // namespace
@@ -563,16 +769,16 @@ void setup() {
   pinMode(kPower, INPUT_PULLUP);
   pinMode(kUp, INPUT_PULLUP);
   pinMode(kDown, INPUT_PULLUP);
+  if (kHasSwitch) pinMode(kSwitch, INPUT_PULLUP);
   Serial.begin(115200);
   Serial.setTxTimeoutMs(1);  // never wait for a computer that is not listening
   BatteryMonitor::configureCharger();  // the stock charging settings, as CrossFade sets them
 
-  setenv("TZ", kTimeZone, 1);
-  tzset();
   rtc.begin();
   clockFromRtc();
   store.begin("piccodash");  // from before it was called Doorink; a new name would lose everybody's settings
   if (store.getBytesLength("run") == sizeof run) store.getBytes("run", &run, sizeof run);
+  noteStart();
   loadWifi();
   loadSettings();
   model.now = clockNow();
@@ -584,6 +790,9 @@ void setup() {
       model.battery <= kLowBatteryPercent + 3)
     deepSleepUntilCharged();  // still empty: the screen already says so
   sleptOnLowBattery = false;
+  const bool pictureIsThere = sleptBySwitch && switchedOff();
+  sleptBySwitch = false;
+  if (pictureIsThere && !model.plugged) deepSleepUntilSwitched();  // the power button alone does not turn it on
 
   // Nothing uses touch or the motion sensor yet, so put both to sleep.
   static InputManager input;
@@ -600,6 +809,10 @@ void setup() {
   printRun();
 
   setCpuFrequencyMhz(80);
+  if (switchedOff()) {
+    turnedOff(pictureIsThere);
+    if (!wifiName.empty()) return;  // it has just updated
+  }
   if (wifiName.empty()) setUpWifi();
   else showDashboard();
   update(true);
@@ -610,6 +823,7 @@ void loop() {
   switch (waitForMinute()) {
     case Wake::Power: return onPress();
     case Wake::Up: return onUp();
+    case Wake::Off: return turnedOff(false);
     case Wake::Minute: break;
   }
   clockFromRtc();

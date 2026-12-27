@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<!-- Made by tools/gen_docs.py. Change wiki/, not this file. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Update or go back · Doorink</title>
+<meta name="description" content="Install a newer version, or put your reader back the way it was.">
+<meta property="og:title" content="Update or go back · Doorink">
+<meta property="og:description" content="Install a newer version, or put your reader back the way it was.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://hersh-gupta.github.io/doorink/update.html">
+<meta property="og:image" content="https://hersh-gupta.github.io/doorink/shot-link.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Doorink on a small e-ink reader">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="wiki.js"></script>
+<script src="search.js" defer></script>
+<body>
+<a class="skip" href="#content">Skip to the page</a>
+<div class="shell">
+<aside>
+<div class="top"><a class="name" href="index.html">Doorink</a><button class="icon theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" stroke="none" d="M20.500 14.300A8.700 8.700 0 0 1 9.700 3.500a8.700 8.700 0 1 0 10.800 10.800z"/><g class="sun"><circle cx="12" cy="12" r="3.800" stroke="none"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></g></svg></button><a class="icon" href="https://github.com/hersh-gupta/doorink" title="Code on GitHub" aria-label="Code on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path stroke="none" d="M8 0c4.420 0 8 3.580 8 8a8.013 8.013 0 0 1-5.450 7.590c-.4.08-.55-.17-.55-.38 0-.27.01-1.130.01-2.200 0-.75-.25-1.230-.54-1.480 1.780-.2 3.650-.88 3.650-3.950 0-.88-.31-1.590-.82-2.150.08-.2.36-1.020-.08-2.120 0 0-.67-.22-2.200.82-.64-.18-1.320-.27-2-.27-.68 0-1.360.09-2 .27-1.530-1.030-2.200-.82-2.200-.82-.44 1.100-.16 1.920-.08 2.120-.51.56-.82 1.280-.82 2.150 0 3.060 1.860 3.750 3.640 3.950-.23.2-.44.55-.51 1.070-.46.21-1.610.55-2.330-.66-.15-.24-.6-.83-1.230-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.130.16.45.68 1.310 2.690.94 0 .67.01 1.300.01 1.490 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.420 3.580-8 8-8Z"/></svg></a><button class="menu" type="button" aria-expanded="false" aria-controls="inside">Menu</button></div>
+<div class="inside" id="inside"><input class="search" type="search" placeholder="Search" aria-label="Search the wiki" autocomplete="off">
+<div class="results" aria-live="polite"></div>
+<nav aria-label="Pages"><h2>Start</h2><ul><li><a href="install.html">Install <span class="tag">alpha</span></a></li><li><a href="setup.html">Set it up</a></li><li><a href="update.html" aria-current=page>Update or go back</a></li></ul><h2>Use it</h2><ul><li><a href="screens.html">Screens</a></li><li><a href="buttons.html">Buttons</a></li><li><a href="phone-page.html">Phone page</a></li><li><a href="calendars.html">Calendars</a></li><li><a href="battery.html">Battery</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li></ul><h2>Where it works</h2><ul><li><a href="weather.html">Weather</a></li><li><a href="transit.html">Transit</a></li><li><a href="readers.html">Readers</a></li></ul><h2>Behind it</h2><ul><li><a href="privacy.html">Privacy</a></li><li><a href="build.html">Build it yourself</a></li><li><a href="credits.html">Credits</a></li></ul></nav></div>
+</aside>
+<div class="page">
+<main id="content">
+<h1>Update or go back</h1>
+<p class="lead">Install a newer version, or put your reader back the way it was.</p>
+<h2 id="update-to-a-newer-version">Update to a newer version</h2>
+<p>On a Picco:</p>
+<ol>
+<li>Put the new <code>doorink-picco.bin</code> in the kit&rsquo;s folder in place of the old one.</li>
+<li>With the side switch on, do <a href="install.html#3-install">the install step</a> again.</li>
+<li>Hold power for the status page, which shows the version you now have.</li>
+</ol>
+<p>Your Wi-Fi, stops and calendars stay.</p>
+<div class="note note"><p>Each update makes another backup. Those include your calendar links, and anyone with such a link can read that calendar.</p>
+</div>
+<h2 id="go-back-to-what-you-had">Go back to what you had</h2>
+<p>On a Picco, plug it in with its side switch on. Use the first backup you made, the one from before Doorink. In the kit&rsquo;s folder, run this with your file&rsquo;s name.</p>
+<p><strong>Windows:</strong></p>
+<div class="code" data-copy><pre tabindex="0"><code>.\fix-picco-windows.bat --restore backups\YOUR-BACKUP.bin
+</code></pre></div>
+<p><strong>Mac or Linux:</strong></p>
+<div class="code" data-copy><pre tabindex="0"><code>bash fix-picco-mac-linux.command --restore backups/YOUR-BACKUP.bin
+</code></pre></div>
+<p>It asks first, then takes about 3 minutes. This brings back the software, settings and Wi-Fi from that day, and removes Doorink and its settings.</p>
+<h2 id="if-you-no-longer-have-the-backup">If you no longer have the backup</h2>
+<p>Download BOOX&rsquo;s software from <a href="https://www.booxtiles.com/firmware">its firmware page</a> and install that file the way you installed Doorink.</p>
+<nav class="next" aria-label="Nearby pages"><a href="setup.html"><small>Before</small>Set it up</a><a href="screens.html"><small>Next</small>Screens</a></nav>
+<footer><a href="https://github.com/hersh-gupta/doorink/edit/main/wiki/update.md">Edit this page</a> · <a href="https://github.com/hersh-gupta/doorink">Code on GitHub</a></footer>
+</main>
+<nav class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#update-to-a-newer-version">Update to a newer version</a></li><li><a href="#go-back-to-what-you-had">Go back to what you had</a></li><li><a href="#if-you-no-longer-have-the-backup">If you no longer have the backup</a></li></ul></nav>
+</div>
+</div>
+</body>
+</html>

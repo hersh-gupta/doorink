@@ -3,3 +3,9 @@
 *.ics -text
 *.png binary
 *.ttf binary
+*.jpg binary
+*.webp binary
+*.woff2 binary
+# Made by tools/gen_docs.py from wiki/
+docs/*.html linguist-generated
+docs/search.js linguist-generated

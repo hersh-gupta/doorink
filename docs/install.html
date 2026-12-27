@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<!-- Made by tools/gen_docs.py. Change wiki/, not this file. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Install · Doorink</title>
+<meta name="description" content="Download, back up, then install. It takes about 15 minutes.">
+<meta property="og:title" content="Install · Doorink">
+<meta property="og:description" content="Download, back up, then install. It takes about 15 minutes.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://hersh-gupta.github.io/doorink/install.html">
+<meta property="og:image" content="https://hersh-gupta.github.io/doorink/shot-link.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Doorink on a small e-ink reader">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="wiki.js"></script>
+<script src="search.js" defer></script>
+<body>
+<a class="skip" href="#content">Skip to the page</a>
+<div class="shell">
+<aside>
+<div class="top"><a class="name" href="index.html">Doorink</a><button class="icon theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" stroke="none" d="M20.500 14.300A8.700 8.700 0 0 1 9.700 3.500a8.700 8.700 0 1 0 10.800 10.800z"/><g class="sun"><circle cx="12" cy="12" r="3.800" stroke="none"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></g></svg></button><a class="icon" href="https://github.com/hersh-gupta/doorink" title="Code on GitHub" aria-label="Code on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path stroke="none" d="M8 0c4.420 0 8 3.580 8 8a8.013 8.013 0 0 1-5.450 7.590c-.4.08-.55-.17-.55-.38 0-.27.01-1.130.01-2.200 0-.75-.25-1.230-.54-1.480 1.780-.2 3.650-.88 3.650-3.950 0-.88-.31-1.590-.82-2.150.08-.2.36-1.020-.08-2.120 0 0-.67-.22-2.200.82-.64-.18-1.320-.27-2-.27-.68 0-1.360.09-2 .27-1.530-1.030-2.200-.82-2.200-.82-.44 1.100-.16 1.920-.08 2.120-.51.56-.82 1.280-.82 2.150 0 3.060 1.860 3.750 3.640 3.950-.23.2-.44.55-.51 1.070-.46.21-1.610.55-2.330-.66-.15-.24-.6-.83-1.230-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.130.16.45.68 1.310 2.690.94 0 .67.01 1.300.01 1.490 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.420 3.580-8 8-8Z"/></svg></a><button class="menu" type="button" aria-expanded="false" aria-controls="inside">Menu</button></div>
+<div class="inside" id="inside"><input class="search" type="search" placeholder="Search" aria-label="Search the wiki" autocomplete="off">
+<div class="results" aria-live="polite"></div>
+<nav aria-label="Pages"><h2>Start</h2><ul><li><a href="install.html" aria-current=page>Install <span class="tag">alpha</span></a></li><li><a href="setup.html">Set it up</a></li><li><a href="update.html">Update or go back</a></li></ul><h2>Use it</h2><ul><li><a href="screens.html">Screens</a></li><li><a href="buttons.html">Buttons</a></li><li><a href="phone-page.html">Phone page</a></li><li><a href="calendars.html">Calendars</a></li><li><a href="battery.html">Battery</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li></ul><h2>Where it works</h2><ul><li><a href="weather.html">Weather</a></li><li><a href="transit.html">Transit</a></li><li><a href="readers.html">Readers</a></li></ul><h2>Behind it</h2><ul><li><a href="privacy.html">Privacy</a></li><li><a href="build.html">Build it yourself</a></li><li><a href="credits.html">Credits</a></li></ul></nav></div>
+</aside>
+<div class="page">
+<main id="content">
+<h1>Install</h1>
+<p class="lead">Download, back up, then install. It takes about 15 minutes.</p>
+<div class="note warning"><p><strong>This is an early test version.</strong> It is unofficial, the maker of your reader does not support it, and installing it is at your own risk and may void the warranty.</p>
+</div>
+<p>Doorink replaces the reading software, so there are no books while it is installed. The backup you make in step 2 is how you <a href="update.html#go-back-to-what-you-had">go back</a>.</p>
+<h2 id="what-you-need">What you need</h2>
+<ul>
+<li>A reader Doorink has been tested on. So far that is the <strong>BOOX Picco</strong>, so these steps are for it. For others, see <a href="readers.html">Readers</a>.</li>
+<li>A Windows, Mac or Linux computer. The steps have only been tried on Windows.</li>
+<li>A USB cable that carries data. Some only charge.</li>
+<li>A phone, and 2.4 GHz Wi-Fi. The reader cannot join a 5 GHz network.</li>
+</ul>
+<div class="note warning"><p>Each kind of reader needs its own file. Never install one that was made for another.</p>
+</div>
+<h2 id="1-download">1. Download</h2>
+<ul>
+<li>The <a href="https://github.com/hersh-gupta/boox-picco-recovery/archive/refs/heads/main.zip">Picco recovery kit</a>, which makes the backup and does the installing. Unzip it.</li>
+<li><code>doorink-picco.bin</code> from the newest <a href="https://github.com/hersh-gupta/doorink/releases">Doorink release</a>. Put it in the kit&rsquo;s folder, next to <code>fix_picco.py</code>.</li>
+</ul>
+<h2 id="2-back-up">2. Back up</h2>
+<p>Plug the reader into the computer, and open a terminal in the kit&rsquo;s folder. This makes the backup and installs nothing.</p>
+<p><strong>Windows:</strong> right-click an empty spot in the folder, choose <strong>Open in Terminal</strong>, and run:</p>
+<div class="code" data-copy><pre tabindex="0"><code>.\fix-picco-windows.bat
+</code></pre></div>
+<p><strong>Mac or Linux:</strong> in a terminal, type <code>cd</code> and a space, drag the kit&rsquo;s folder into the window and press Enter. Then run:</p>
+<div class="code" data-copy><pre tabindex="0"><code>bash fix-picco-mac-linux.command
+</code></pre></div>
+<p>The first time, it offers to install <a href="https://docs.astral.sh/uv/">uv</a>, a free tool it needs. Type <code>y</code> and press Enter. If it can&rsquo;t find the reader, <a href="#if-the-kit-cant-see-the-reader">help it</a>.</p>
+<p>The backup takes about 2 minutes. You have it when the kit says <strong>Saved</strong> and the name of a file in its <code>backups</code> folder. On a reader that works normally, it then says that nothing needs fixing. If it offers to change something, press Enter to leave it for now.</p>
+<div class="note warning"><p><strong>Keep this backup, and keep it to yourself.</strong> It can put the reader back as it was. It also holds your Wi-Fi password and BOOX account details.</p>
+</div>
+<h2 id="3-install">3. Install</h2>
+<p>In the same terminal, run the kit again, this time with Doorink.</p>
+<p><strong>Windows:</strong></p>
+<div class="code" data-copy><pre tabindex="0"><code>.\fix-picco-windows.bat --app doorink-picco.bin
+</code></pre></div>
+<p><strong>Mac or Linux:</strong></p>
+<div class="code" data-copy><pre tabindex="0"><code>bash fix-picco-mac-linux.command --app doorink-picco.bin
+</code></pre></div>
+<p>It makes one more backup, then lists what it will change. On a reader that works normally, that is one line:</p>
+<div class="code"><pre tabindex="0"><code>Install the reading software doorink-picco.bin
+</code></pre></div>
+<p>If it lists more, it found something else to repair and says what. Type <code>y</code> to go ahead. Anything else cancels, and nothing is changed.</p>
+<p>When the reader restarts, go on to <a href="setup.html">Set it up</a>.</p>
+<h2 id="if-the-kit-cant-see-the-reader">If the kit can&rsquo;t see the reader</h2>
+<p>BOOX&rsquo;s own software hides the reader from the computer, so this can happen in both steps:</p>
+<ol>
+<li>Unplug the cable.</li>
+<li>Turn the reader fully off by holding the power button. Sleep is not enough.</li>
+<li>Plug the cable back in, and press power if it does not start by itself.</li>
+</ol>
+<p>The kit catches it as it starts. If it says &ldquo;Missed it&rdquo;, do the three steps again.</p>
+<nav class="next" aria-label="Nearby pages"><a href="setup.html"><small>Next</small>Set it up</a></nav>
+<footer><a href="https://github.com/hersh-gupta/doorink/edit/main/wiki/install.md">Edit this page</a> · <a href="https://github.com/hersh-gupta/doorink">Code on GitHub</a></footer>
+</main>
+<nav class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-you-need">What you need</a></li><li><a href="#1-download">1. Download</a></li><li><a href="#2-back-up">2. Back up</a></li><li><a href="#3-install">3. Install</a></li><li><a href="#if-the-kit-cant-see-the-reader">If the kit can&rsquo;t see the reader</a></li></ul></nav>
+</div>
+</div>
+</body>
+</html>

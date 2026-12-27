@@ -1,0 +1,36 @@
+name: Something is wrong
+description: A problem with Doorink on a reader, or with the wiki
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Troubleshooting](https://hersh-gupta.github.io/doorink/troubleshooting.html) may have the answer already.
+
+        **Issues are public. Do not attach a backup of your reader, and do not paste calendar links.** A backup holds your Wi-Fi password, and anyone with a calendar link can read that calendar.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: A photo of the screen helps. It may show your stops and events, so check it first.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Hold the power button. It is at the top right of the status page.
+      placeholder: alpha 0.1.2
+    validations:
+      required: true
+  - type: input
+    id: reader
+    attributes:
+      label: Reader
+      placeholder: BOOX Picco
+    validations:
+      required: true
+  - type: input
+    id: city
+    attributes:
+      label: City and transit agency
+      description: Only if it is about departures.

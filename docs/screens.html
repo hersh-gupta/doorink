@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<!-- Made by tools/gen_docs.py. Change wiki/, not this file. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Screens · Doorink</title>
+<meta name="description" content="What each screen shows, when it appears, and what the small words mean.">
+<meta property="og:title" content="Screens · Doorink">
+<meta property="og:description" content="What each screen shows, when it appears, and what the small words mean.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://hersh-gupta.github.io/doorink/screens.html">
+<meta property="og:image" content="https://hersh-gupta.github.io/doorink/shot-link.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Doorink on a small e-ink reader">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="wiki.js"></script>
+<script src="search.js" defer></script>
+<body>
+<a class="skip" href="#content">Skip to the page</a>
+<div class="shell">
+<aside>
+<div class="top"><a class="name" href="index.html">Doorink</a><button class="icon theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" stroke="none" d="M20.500 14.300A8.700 8.700 0 0 1 9.700 3.500a8.700 8.700 0 1 0 10.800 10.800z"/><g class="sun"><circle cx="12" cy="12" r="3.800" stroke="none"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></g></svg></button><a class="icon" href="https://github.com/hersh-gupta/doorink" title="Code on GitHub" aria-label="Code on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path stroke="none" d="M8 0c4.420 0 8 3.580 8 8a8.013 8.013 0 0 1-5.450 7.590c-.4.08-.55-.17-.55-.38 0-.27.01-1.130.01-2.200 0-.75-.25-1.230-.54-1.480 1.780-.2 3.650-.88 3.650-3.950 0-.88-.31-1.590-.82-2.150.08-.2.36-1.020-.08-2.120 0 0-.67-.22-2.200.82-.64-.18-1.320-.27-2-.27-.68 0-1.360.09-2 .27-1.530-1.030-2.200-.82-2.200-.82-.44 1.100-.16 1.920-.08 2.120-.51.56-.82 1.280-.82 2.150 0 3.060 1.860 3.750 3.640 3.950-.23.2-.44.55-.51 1.070-.46.21-1.610.55-2.330-.66-.15-.24-.6-.83-1.230-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.130.16.45.68 1.310 2.690.94 0 .67.01 1.300.01 1.490 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.420 3.580-8 8-8Z"/></svg></a><button class="menu" type="button" aria-expanded="false" aria-controls="inside">Menu</button></div>
+<div class="inside" id="inside"><input class="search" type="search" placeholder="Search" aria-label="Search the wiki" autocomplete="off">
+<div class="results" aria-live="polite"></div>
+<nav aria-label="Pages"><h2>Start</h2><ul><li><a href="install.html">Install <span class="tag">alpha</span></a></li><li><a href="setup.html">Set it up</a></li><li><a href="update.html">Update or go back</a></li></ul><h2>Use it</h2><ul><li><a href="screens.html" aria-current=page>Screens</a></li><li><a href="buttons.html">Buttons</a></li><li><a href="phone-page.html">Phone page</a></li><li><a href="calendars.html">Calendars</a></li><li><a href="battery.html">Battery</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li></ul><h2>Where it works</h2><ul><li><a href="weather.html">Weather</a></li><li><a href="transit.html">Transit</a></li><li><a href="readers.html">Readers</a></li></ul><h2>Behind it</h2><ul><li><a href="privacy.html">Privacy</a></li><li><a href="build.html">Build it yourself</a></li><li><a href="credits.html">Credits</a></li></ul></nav></div>
+</aside>
+<div class="page">
+<main id="content">
+<h1>Screens</h1>
+<p class="lead">What each screen shows, when it appears, and what the small words mean.</p>
+<h2 id="main-screen">Main screen</h2>
+<figure class="reader"><img src="img/reader-main.webp" width="1185" height="733" loading="lazy" alt="The main screen with two lines, the weather and the time"><figcaption>Two lines on the left, the weather on the right, the time below.</figcaption></figure>
+<p>The large numbers are the minutes until the next train or bus <strong>you can still reach on foot</strong>. Below &ldquo;then&rdquo; is the one after it. A square sign is a train, a round one a bus.</p>
+<p>On the right is the weather now, and across the middle the next three days.</p>
+<p>The words beside the time are the first of these that there is:</p>
+<ol>
+<li>An alert for one of your lines</li>
+<li>The next event today, or the first one tomorrow, if you use <a href="calendars.html">calendars</a></li>
+<li>The date</li>
+</ol>
+<h2 id="trouble-screen">Trouble screen</h2>
+<figure class="reader"><img src="img/reader-trouble.webp" width="1185" height="733" loading="lazy" alt="The trouble screen: shuttle buses on the Orange Line"><figcaption>The line in trouble on top, and two that still run.</figcaption></figure>
+<p>This takes over when one of your first two lines is:</p>
+<ul>
+<li>suspended,</li>
+<li>replaced by shuttle buses, or</li>
+<li>delayed by 25 minutes or more. A delay that does not say how long counts too, for its first 12 hours.</li>
+</ul>
+<p>It shows your other line, and your third stop as a stand-in. Smaller delays only get the words beside the time. If you turn a stop&rsquo;s alerts off on the <a href="phone-page.html#alerts">phone page</a>, this screen never appears for it.</p>
+<h2 id="night-screen">Night screen</h2>
+<figure class="reader"><img src="img/reader-night.webp" width="1185" height="733" loading="lazy" alt="The night screen with a large amber clock"><figcaption>From 10 PM to 6 AM, unless you change it.</figcaption></figure>
+<p>A black screen with a large clock, tomorrow&rsquo;s weather, tomorrow&rsquo;s first event if there is one, and a dim amber light. Press power to see the main screen for a minute. The hours and the light are on the <a href="phone-page.html#night-and-light">phone page</a>.</p>
+<h2 id="calendar-page">Calendar page</h2>
+<figure class="reader"><img src="img/reader-calendar.webp" width="1185" height="733" loading="lazy" alt="Six upcoming events from two calendars"><figcaption>The next six events, up to two weeks ahead.</figcaption></figure>
+<p>Press Up to see it for a minute. See <a href="calendars.html">Calendars</a>.</p>
+<h2 id="status-page">Status page</h2>
+<figure class="reader"><img src="img/reader-status.webp" width="1185" height="733" loading="lazy" alt="The status page with battery, Wi-Fi and last update"><figcaption>Hold the power button to see it.</figcaption></figure>
+<p>The battery, how long it has been unplugged, the Wi-Fi, the last update, and at the top right the version of Doorink. From here, Up opens the <a href="phone-page.html">phone page</a> and Down changes the Wi-Fi.</p>
+<h2 id="switched-off">Switched off</h2>
+<figure class="reader"><img src="img/reader-off.webp" width="1185" height="733" loading="lazy" alt="A drawing of a front door, a coat and boots"><figcaption>It stays on the screen without using power.</figcaption></figure>
+<p>With the side switch off, this picture stays and nothing runs until you slide it back.</p>
+<h2 id="what-the-small-words-mean">What the small words mean</h2>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>On the screen</th>
+<th>Means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>min</strong></td>
+<td>Minutes, from live information</td>
+</tr>
+<tr>
+<td><strong>sched</strong></td>
+<td>Minutes, from the timetable, because that trip has no live time. This is common for buses that have not set off yet, and some agencies publish <a href="transit.html">only the timetable</a>. A few of them never run.</td>
+</tr>
+<tr>
+<td><strong>then</strong></td>
+<td>The departure after that one</td>
+</tr>
+<tr>
+<td><strong>–</strong></td>
+<td>No departure to show, or the last update is more than 25 minutes old</td>
+</tr>
+<tr>
+<td><strong>Not updating</strong></td>
+<td>The reader has not been able to <a href="troubleshooting.html#not-updating">update</a></td>
+</tr>
+<tr>
+<td>Battery mark</td>
+<td>How full it is. A bolt means it is plugged in.</td>
+</tr>
+</tbody>
+</table></div>
+<figure class="reader"><img src="img/reader-sched.webp" width="1185" height="733" loading="lazy" alt="The main screen with the word sched beside the first line"><figcaption>The first train is from the timetable, the bus is live.</figcaption></figure>
+<nav class="next" aria-label="Nearby pages"><a href="update.html"><small>Before</small>Update or go back</a><a href="buttons.html"><small>Next</small>Buttons</a></nav>
+<footer><a href="https://github.com/hersh-gupta/doorink/edit/main/wiki/screens.md">Edit this page</a> · <a href="https://github.com/hersh-gupta/doorink">Code on GitHub</a></footer>
+</main>
+<nav class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#main-screen">Main screen</a></li><li><a href="#trouble-screen">Trouble screen</a></li><li><a href="#night-screen">Night screen</a></li><li><a href="#calendar-page">Calendar page</a></li><li><a href="#status-page">Status page</a></li><li><a href="#switched-off">Switched off</a></li><li><a href="#what-the-small-words-mean">What the small words mean</a></li></ul></nav>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<!-- Made by tools/gen_docs.py. Change wiki/, not this file. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Transit · Doorink</title>
+<meta name="description" content="Where departures come from, and how to find your line.">
+<meta property="og:title" content="Transit · Doorink">
+<meta property="og:description" content="Where departures come from, and how to find your line.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://hersh-gupta.github.io/doorink/transit.html">
+<meta property="og:image" content="https://hersh-gupta.github.io/doorink/shot-link.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Doorink on a small e-ink reader">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="wiki.js"></script>
+<script src="search.js" defer></script>
+<body>
+<a class="skip" href="#content">Skip to the page</a>
+<div class="shell">
+<aside>
+<div class="top"><a class="name" href="index.html">Doorink</a><button class="icon theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" stroke="none" d="M20.500 14.300A8.700 8.700 0 0 1 9.700 3.500a8.700 8.700 0 1 0 10.800 10.800z"/><g class="sun"><circle cx="12" cy="12" r="3.800" stroke="none"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></g></svg></button><a class="icon" href="https://github.com/hersh-gupta/doorink" title="Code on GitHub" aria-label="Code on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path stroke="none" d="M8 0c4.420 0 8 3.580 8 8a8.013 8.013 0 0 1-5.450 7.590c-.4.08-.55-.17-.55-.38 0-.27.01-1.130.01-2.200 0-.75-.25-1.230-.54-1.480 1.780-.2 3.650-.88 3.650-3.950 0-.88-.31-1.590-.82-2.150.08-.2.36-1.020-.08-2.120 0 0-.67-.22-2.200.82-.64-.18-1.320-.27-2-.27-.68 0-1.360.09-2 .27-1.530-1.030-2.200-.82-2.200-.82-.44 1.100-.16 1.920-.08 2.120-.51.56-.82 1.280-.82 2.150 0 3.060 1.860 3.750 3.640 3.950-.23.2-.44.55-.51 1.070-.46.21-1.610.55-2.330-.66-.15-.24-.6-.83-1.230-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.130.16.45.68 1.310 2.690.94 0 .67.01 1.300.01 1.490 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.420 3.580-8 8-8Z"/></svg></a><button class="menu" type="button" aria-expanded="false" aria-controls="inside">Menu</button></div>
+<div class="inside" id="inside"><input class="search" type="search" placeholder="Search" aria-label="Search the wiki" autocomplete="off">
+<div class="results" aria-live="polite"></div>
+<nav aria-label="Pages"><h2>Start</h2><ul><li><a href="install.html">Install <span class="tag">alpha</span></a></li><li><a href="setup.html">Set it up</a></li><li><a href="update.html">Update or go back</a></li></ul><h2>Use it</h2><ul><li><a href="screens.html">Screens</a></li><li><a href="buttons.html">Buttons</a></li><li><a href="phone-page.html">Phone page</a></li><li><a href="calendars.html">Calendars</a></li><li><a href="battery.html">Battery</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li></ul><h2>Where it works</h2><ul><li><a href="weather.html">Weather</a></li><li><a href="transit.html" aria-current=page>Transit</a></li><li><a href="readers.html">Readers</a></li></ul><h2>Behind it</h2><ul><li><a href="privacy.html">Privacy</a></li><li><a href="build.html">Build it yourself</a></li><li><a href="credits.html">Credits</a></li></ul></nav></div>
+</aside>
+<div class="page">
+<main id="content">
+<h1>Transit</h1>
+<p class="lead">Where departures come from, and how to find your line.</p>
+<figure class="shot"><img src="shot-cities.jpg" width="2000" height="1319" loading="lazy" alt="Example screens for Boston, Seattle, Berlin and Paris"><figcaption>Four examples, with made-up times.</figcaption></figure>
+<p>Departures come from <a href="https://transitous.org">Transitous</a>, which gathers the open data of transit agencies around the world. Doorink works wherever Transitous has yours. <a href="https://transitous.org/sources/">Its list of sources</a> says who is in.</p>
+<p>Times are live when your agency publishes them. Otherwise they come from the timetable, and the screen says <a href="screens.html#what-the-small-words-mean">sched</a> beside them.</p>
+<h2 id="find-your-line">Find your line</h2>
+<p><a href="phone-page.html#stops">Add your stop</a> while your line is running, because only lines that leave in the coming hours are listed. If it is not there, <a href="troubleshooting.html#my-stop-or-line-is-not-found">Troubleshooting</a> has more to try.</p>
+<h2 id="good-to-know">Good to know</h2>
+<ul>
+<li>The screen has the letters of western Europe. A name in another alphabet has to be written differently.</li>
+<li>At a very large station one update can be several hundred kilobytes, because Transitous cannot be asked for one line.</li>
+</ul>
+<h2 id="about-transitous">About Transitous</h2>
+<p>It is run by volunteers for open-source, non-commercial projects. Consider <a href="https://transitous.org">supporting it</a>. If you publish your own version of Doorink, <a href="build.html#publish-your-own-version">put your own name on its requests</a>.</p>
+<nav class="next" aria-label="Nearby pages"><a href="weather.html"><small>Before</small>Weather</a><a href="readers.html"><small>Next</small>Readers</a></nav>
+<footer><a href="https://github.com/hersh-gupta/doorink/edit/main/wiki/transit.md">Edit this page</a> · <a href="https://github.com/hersh-gupta/doorink">Code on GitHub</a></footer>
+</main>
+<nav class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#find-your-line">Find your line</a></li><li><a href="#good-to-know">Good to know</a></li><li><a href="#about-transitous">About Transitous</a></li></ul></nav>
+</div>
+</div>
+</body>
+</html>

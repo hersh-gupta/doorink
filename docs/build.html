@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<!-- Made by tools/gen_docs.py. Change wiki/, not this file. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Build it yourself · Doorink</title>
+<meta name="description" content="Change the code, try it on your computer, and flash your own version.">
+<meta property="og:title" content="Build it yourself · Doorink">
+<meta property="og:description" content="Change the code, try it on your computer, and flash your own version.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://hersh-gupta.github.io/doorink/build.html">
+<meta property="og:image" content="https://hersh-gupta.github.io/doorink/shot-link.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Doorink on a small e-ink reader">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="wiki.js"></script>
+<script src="search.js" defer></script>
+<body>
+<a class="skip" href="#content">Skip to the page</a>
+<div class="shell">
+<aside>
+<div class="top"><a class="name" href="index.html">Doorink</a><button class="icon theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" stroke="none" d="M20.500 14.300A8.700 8.700 0 0 1 9.700 3.500a8.700 8.700 0 1 0 10.800 10.800z"/><g class="sun"><circle cx="12" cy="12" r="3.800" stroke="none"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></g></svg></button><a class="icon" href="https://github.com/hersh-gupta/doorink" title="Code on GitHub" aria-label="Code on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path stroke="none" d="M8 0c4.420 0 8 3.580 8 8a8.013 8.013 0 0 1-5.450 7.590c-.4.08-.55-.17-.55-.38 0-.27.01-1.130.01-2.200 0-.75-.25-1.230-.54-1.480 1.780-.2 3.650-.88 3.650-3.950 0-.88-.31-1.590-.82-2.150.08-.2.36-1.020-.08-2.120 0 0-.67-.22-2.200.82-.64-.18-1.320-.27-2-.27-.68 0-1.360.09-2 .27-1.530-1.030-2.200-.82-2.200-.82-.44 1.100-.16 1.920-.08 2.120-.51.56-.82 1.280-.82 2.150 0 3.060 1.860 3.750 3.640 3.950-.23.2-.44.55-.51 1.070-.46.21-1.610.55-2.330-.66-.15-.24-.6-.83-1.230-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.130.16.45.68 1.310 2.690.94 0 .67.01 1.300.01 1.490 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.420 3.580-8 8-8Z"/></svg></a><button class="menu" type="button" aria-expanded="false" aria-controls="inside">Menu</button></div>
+<div class="inside" id="inside"><input class="search" type="search" placeholder="Search" aria-label="Search the wiki" autocomplete="off">
+<div class="results" aria-live="polite"></div>
+<nav aria-label="Pages"><h2>Start</h2><ul><li><a href="install.html">Install <span class="tag">alpha</span></a></li><li><a href="setup.html">Set it up</a></li><li><a href="update.html">Update or go back</a></li></ul><h2>Use it</h2><ul><li><a href="screens.html">Screens</a></li><li><a href="buttons.html">Buttons</a></li><li><a href="phone-page.html">Phone page</a></li><li><a href="calendars.html">Calendars</a></li><li><a href="battery.html">Battery</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li></ul><h2>Where it works</h2><ul><li><a href="weather.html">Weather</a></li><li><a href="transit.html">Transit</a></li><li><a href="readers.html">Readers</a></li></ul><h2>Behind it</h2><ul><li><a href="privacy.html">Privacy</a></li><li><a href="build.html" aria-current=page>Build it yourself</a></li><li><a href="credits.html">Credits</a></li></ul></nav></div>
+</aside>
+<div class="page">
+<main id="content">
+<h1>Build it yourself</h1>
+<p class="lead">Change the code, try it on your computer, and flash your own version.</p>
+<h2 id="get-the-code">Get the code</h2>
+<p>The last line fetches the FreeInk SDK, which Doorink needs.</p>
+<div class="code" data-copy><pre tabindex="0"><code>git clone https://github.com/hersh-gupta/doorink
+cd doorink
+git submodule update --init
+</code></pre></div>
+<h2 id="commands">Commands</h2>
+<p>You need <a href="https://platformio.org">PlatformIO</a> and <a href="https://docs.astral.sh/uv/">uv</a>. On Windows, run <code>pio</code> from PowerShell and the scripts from Git Bash.</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pio run</code></td>
+<td>Builds the firmware for the Picco. For others, add <code>-e</code> and a name from <a href="readers.html">Readers</a>.</td>
+</tr>
+<tr>
+<td><code>sh tools/test.sh</code></td>
+<td>Runs the tests on your computer, and draws every screen in <code>build/</code></td>
+</tr>
+<tr>
+<td><code>sh tools/live.sh</code></td>
+<td>Makes the same requests as the reader, and draws today&rsquo;s screen as <code>build/live.png</code>. Add a file with saved settings to try other stops.</td>
+</tr>
+<tr>
+<td><code>python tools/page_server.py</code></td>
+<td>Opens the phone page without a reader. Run the tests first.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="where-things-are">Where things are</h2>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Has</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>lib/dash/settings.cpp</code></td>
+<td>The first stops and times, and the rules for what may be saved</td>
+</tr>
+<tr>
+<td><code>lib/dash/dash.h</code></td>
+<td>The first place</td>
+</tr>
+<tr>
+<td><code>lib/dash/screens.cpp</code></td>
+<td>The screens</td>
+</tr>
+<tr>
+<td><code>lib/dash/transit.cpp</code></td>
+<td>Requests to Transitous</td>
+</tr>
+<tr>
+<td><code>lib/dash/zones.cpp</code></td>
+<td>Time zones, made by <code>tools/gen_zones.py</code></td>
+</tr>
+<tr>
+<td><code>web/phone.html</code></td>
+<td>The phone page</td>
+</tr>
+<tr>
+<td><code>lib/Calendar</code></td>
+<td>The calendar reader, unchanged from CrossFade</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="flash-your-own-build">Flash your own build</h2>
+<p>Where the app goes depends on the reader. These steps are for the BOOX Picco, the only one tried. Keep a full backup first.</p>
+<div class="code" data-copy><pre tabindex="0"><code>uvx esptool --chip esp32s3 --port COM3 write-flash 0xE0000 .pio/build/picco/firmware.bin
+</code></pre></div>
+<p>Only the app is written, at <code>0xE0000</code>. The BOOX bootloader, partition table and recovery stay as they are.</p>
+<div class="note warning"><p><strong>Never write to 0x0 and never erase the flash.</strong> The build also leaves <code>firmware.factory.bin</code>, <code>bootloader.bin</code> and <code>partitions.bin</code>. Do not flash them: they would replace the BOOX parts that make recovery possible.</p>
+</div>
+<h2 id="versions">Versions</h2>
+<p>Each time the firmware is built from changed code, the last number of the version goes up by one: 0.1.4, then 0.1.5. Building the same code again keeps it. The number is in <code>lib/dash/version.h</code>, the reader sends it to Transitous with its requests, and this wiki shows it on its front page. Change the first two numbers there by hand.</p>
+<h2 id="publish-your-own-version">Publish your own version</h2>
+<p>Requests to Transitous carry the name and address in <code>kTransitAgent</code>, in <code>lib/dash/config.h</code>. Put your own there, so its volunteers can reach the right person.</p>
+<h2 id="change-this-wiki">Change this wiki</h2>
+<p>The pages are in <code>wiki/</code>, and the pictures come from the tests&rsquo; example screens. After a change, make the site in <code>docs/</code> again:</p>
+<div class="code" data-copy><pre tabindex="0"><code>sh tools/test.sh
+uv run --no-project --with pillow --with numpy python tools/gen_shots.py
+uv run --no-project --with markdown --with pillow --with fonttools --with brotli python tools/gen_docs.py
+</code></pre></div>
+<p>The first two are only needed after changing a screen. The four pictures of the phone page are screenshots, taken by hand.</p>
+<nav class="next" aria-label="Nearby pages"><a href="privacy.html"><small>Before</small>Privacy</a><a href="credits.html"><small>Next</small>Credits</a></nav>
+<footer><a href="https://github.com/hersh-gupta/doorink/edit/main/wiki/build.md">Edit this page</a> · <a href="https://github.com/hersh-gupta/doorink">Code on GitHub</a></footer>
+</main>
+<nav class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#get-the-code">Get the code</a></li><li><a href="#commands">Commands</a></li><li><a href="#where-things-are">Where things are</a></li><li><a href="#flash-your-own-build">Flash your own build</a></li><li><a href="#versions">Versions</a></li><li><a href="#publish-your-own-version">Publish your own version</a></li><li><a href="#change-this-wiki">Change this wiki</a></li></ul></nav>
+</div>
+</div>
+</body>
+</html>

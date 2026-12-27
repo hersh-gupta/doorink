@@ -5,7 +5,7 @@
 An entryway dashboard for small e-ink readers. It shows the minutes to your next train or bus, the weather, alerts, and
 your calendars if you want them. You set it up from your phone, and it runs for days on a charge.
 
-**[Install it](wiki/install.md)**, or read about the rest:
+**[Read the wiki](https://doorink.netlify.app/)**, or go straight to a page:
 
 | | |
 | --- | --- |

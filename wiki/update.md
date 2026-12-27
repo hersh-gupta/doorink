@@ -39,4 +39,4 @@ It asks first, then takes about 3 minutes. This brings back the software, settin
 
 Download BOOX's software from [its firmware page](https://www.booxtiles.com/firmware) and install that file with the kit, the way you installed Doorink. This brings back the reading software, but not your old settings.
 
-The page can also install it for you, though nobody has tried that from Doorink yet. In Chrome or Edge, plug the reader in with its side switch on, choose **OTA update**, pick the newest version in the list, and click **Connect and update app**.
+The page can also install it for you. In Chrome or Edge, plug the reader in with its side switch on, choose **OTA update**, pick the newest version in the list, and click **Connect and update app**.

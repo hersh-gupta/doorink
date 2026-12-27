@@ -71,6 +71,22 @@ If it lists more, it found something else to repair and says what. Type `y` to g
 
 When the reader restarts, go on to [Set it up](setup.md).
 
+## Or install from your browser
+
+BOOX's own [firmware page](https://www.booxtiles.com/firmware) can do step 3 instead of the kit, with no terminal. It needs Chrome or Edge on a computer.
+
+> [!WARNING]
+> **This way makes no backup.** Do step 2 first if you want to be able to put everything back exactly as it was. Without one, you can still [put BOOX's software back](update.md#if-you-no-longer-have-the-backup).
+
+1. On the reader, hold **Power** and **Up** together for about 10 seconds, until the Recovery screen appears. Then plug it into the computer.
+2. Open the [firmware page](https://www.booxtiles.com/firmware) and choose **OTA update**, not **Full flash**.
+3. Drag `doorink-picco.bin` onto **Drag firmware here**. Don't pick a version from the list above it: those are BOOX's own.
+4. Click **Connect and update app**, and pick the reader in the window that opens. If it asks a second time, pick it again.
+5. When it's done, choose **Restart** on the reader if it still shows the Recovery screen. Then go on to [Set it up](setup.md).
+
+> [!NOTE]
+> The page accepts Doorink's file, but nobody has done a whole install this way yet. If you try it, [tell us how it went](https://github.com/hersh-gupta/doorink/issues).
+
 ## If the kit can't see the reader
 
 BOOX's own software hides the reader from the computer, so this can happen in both steps:

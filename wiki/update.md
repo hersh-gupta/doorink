@@ -12,8 +12,10 @@ On a Picco:
 
 Your Wi-Fi, stops and calendars stay.
 
+You can also do it [from your browser](install.md#or-install-from-your-browser). Skip the Recovery screen, which Doorink doesn't have: plug the reader in with its side switch on, and start at step 2.
+
 > [!NOTE]
-> Each update makes another backup. Those include your calendar links, and anyone with such a link can read that calendar.
+> Each update with the kit makes another backup. Those include your calendar links, and anyone with such a link can read that calendar.
 
 ## Go back to what you had
 
@@ -35,4 +37,6 @@ It asks first, then takes about 3 minutes. This brings back the software, settin
 
 ## If you no longer have the backup
 
-Download BOOX's software from [its firmware page](https://www.booxtiles.com/firmware) and install that file the way you installed Doorink.
+Download BOOX's software from [its firmware page](https://www.booxtiles.com/firmware) and install that file with the kit, the way you installed Doorink. This brings back the reading software, but not your old settings.
+
+The page can also install it for you, though nobody has tried that from Doorink yet. In Chrome or Edge, plug the reader in with its side switch on, choose **OTA update**, pick the newest version in the list, and click **Connect and update app**.

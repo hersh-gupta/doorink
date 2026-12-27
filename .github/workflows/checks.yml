@@ -1,0 +1,83 @@
+# Runs on every pull request, and on main. It only reads the project: it has no passwords, and publishes nothing.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Python packages from after this day are ignored, so a new release elsewhere cannot break the checks.
+  # Move it forward now and then.
+  UV_EXCLUDE_NEWER: "2026-12-27T00:00:00Z"
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Get the two libraries the tests use
+        run: |
+          mkdir -p .pio/libdeps/picco
+          uvx --from platformio==6.2.0 pio pkg install --no-save --storage-dir .pio/libdeps/picco \
+            -l "bblanchon/ArduinoJson @ 7.4.2" -l "ricmoo/QRCode @ 0.0.1"
+      - name: Get the compiler
+        run: uvx --from ziglang python -m ziglang version
+      - name: Run the tests
+        run: sh tools/test.sh
+
+  firmware:
+    name: Firmware for the Picco
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.platformio
+          key: platformio-${{ hashFiles('platformio.ini') }}
+      - name: Build
+        run: |
+          uv tool install platformio==6.2.0
+          pio run -e picco
+      - name: Is the version up to date?
+        run: |
+          if ! git diff --quiet -- lib/dash/version.h; then
+            echo "::notice file=lib/dash/version.h::The code changed, so building it raises the version. Build it once and commit version.h too."
+          fi
+
+  wiki:
+    name: Wiki
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Make the wiki, and look for broken links and missing pictures
+        run: uv run -q --no-project --with markdown --with pillow --with fonttools --with brotli python tools/gen_docs.py
+      - name: Is docs/ up to date?
+        run: |
+          # The fonts are left out: another version of the font tool may pack the same font differently.
+          git add -A docs
+          if ! git diff --cached --stat --exit-code -- docs ':!docs/fonts'; then
+            echo "::error::docs/ does not match wiki/. Run tools/gen_docs.py and commit docs/ too. See wiki/build.md."
+            exit 1
+          fi

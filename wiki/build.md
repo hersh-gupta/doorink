@@ -67,3 +67,7 @@ uv run --no-project --with markdown --with pillow --with fonttools --with brotli
 ```
 
 The first two are only needed after changing a screen. The four pictures of the phone page are screenshots, taken by hand.
+
+## Checks
+
+Every pull request on [GitHub](https://github.com/hersh-gupta/doorink) runs the tests, builds the firmware for the Picco, and checks that `docs/` matches `wiki/`.

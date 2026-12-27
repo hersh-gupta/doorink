@@ -58,7 +58,7 @@ Requests to Transitous carry the name and address in `kTransitAgent`, in `lib/da
 
 ## Change this wiki
 
-The pages are in `wiki/`, and the pictures come from the tests' example screens. After a change, make the site in `docs/` again. Once that is on GitHub, [the wiki](https://doorink.netlify.app/) updates by itself.
+The pages are in `wiki/`, and the pictures come from the tests' example screens. After a change, make the site in `docs/` again with the commands below. Once it is on GitHub, [the wiki](https://doorink.netlify.app/) updates by itself.
 
 ```
 sh tools/test.sh

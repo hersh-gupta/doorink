@@ -26,3 +26,5 @@ It works only on your own Wi-Fi, needs the code on the reader's screen, and clos
 ## This wiki
 
 No cookies, no tracking, and nothing loaded from other sites. If you use the light and dark switch, your browser remembers your choice.
+
+Netlify hosts it. Like any host, it sees the internet address you visit from.

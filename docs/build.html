@@ -117,7 +117,7 @@ git submodule update --init
 <h2 id="publish-your-own-version">Publish your own version</h2>
 <p>Requests to Transitous carry the name and address in <code>kTransitAgent</code>, in <code>lib/dash/config.h</code>. Put your own there, so its volunteers can reach the right person.</p>
 <h2 id="change-this-wiki">Change this wiki</h2>
-<p>The pages are in <code>wiki/</code>, and the pictures come from the tests&rsquo; example screens. After a change, make the site in <code>docs/</code> again. Once that is on GitHub, <a href="https://doorink.netlify.app/">the wiki</a> updates by itself.</p>
+<p>The pages are in <code>wiki/</code>, and the pictures come from the tests&rsquo; example screens. After a change, make the site in <code>docs/</code> again with the commands below. Once it is on GitHub, <a href="https://doorink.netlify.app/">the wiki</a> updates by itself.</p>
 <div class="code" data-copy><pre tabindex="0"><code>sh tools/test.sh
 uv run --no-project --with pillow --with numpy python tools/gen_shots.py
 uv run --no-project --with markdown --with pillow --with fonttools --with brotli python tools/gen_docs.py
